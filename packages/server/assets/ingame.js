@@ -921,7 +921,7 @@ const app = createApp({
         };
 
 
-        if (command == 'getSettings' || command == 'getOverlays' || command == 'updateSettings') {
+        if (command == 'getSettings' || command == 'getOverlays') {
           update_enabled_overlays();
         };
       } catch (error) {

@@ -969,11 +969,7 @@ const app = createApp({
                     delete settings.value.obs_profile;
                 }
 
-                if (
-                    command == 'getSettings' ||
-                    command == 'getOverlays' ||
-                    command == 'updateSettings'
-                ) {
+                if (command == 'getSettings' || command == 'getOverlays') {
                     update_enabled_overlays();
                 }
             } catch (error) {
