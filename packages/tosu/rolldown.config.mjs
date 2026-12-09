@@ -4,7 +4,6 @@ import { createRequire } from 'node:module';
 import path from 'node:path';
 import { defineConfig } from 'rolldown';
 import { replacePlugin } from 'rolldown/plugins';
-import copy from 'rollup-plugin-copy';
 
 export default defineConfig([
     {
@@ -31,19 +30,30 @@ export default defineConfig([
                 __dirname: 'import.meta.dirname'
             }),
             // Copy server assets
-            copy({
-                copyOnce: true,
-                targets: [
-                    {
-                        src: './node_modules/@tosu/server/assets/**/*',
-                        dest: 'dist/assets'
-                    }
-                ],
-                verbose: true
-            })
+            copyServerAssetsPlugin()
         ]
     }
 ]);
+
+/**
+ * Copy server assets to dist/assets once per build session
+ * @returns {import('rolldown').Plugin}
+ */
+function copyServerAssetsPlugin() {
+    let copied = false;
+
+    return {
+        name: 'copy-server-assets',
+
+        async writeBundle() {
+            if (copied) return;
+            copied = true;
+            await fs.cp('./node_modules/@tosu/server/assets', 'dist/assets', {
+                recursive: true
+            });
+        }
+    };
+}
 
 /**
  * rosu wasm import fix

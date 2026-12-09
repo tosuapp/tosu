@@ -19,6 +19,6 @@
   ],
   "devDependencies": {
     "node-api-headers": "^1.7.0",
-    "node-gyp": "^12.4.0"
+    "node-gyp": "^13.2.0"
   }
 }

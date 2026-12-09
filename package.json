@@ -6,7 +6,7 @@
   },
   "license": "GPL-3.0",
   "version": "4.26.3",
-  "packageManager": "pnpm@10.10.0",
+  "packageManager": "pnpm@12.28.0",
   "scripts": {
     "prepare": "husky install",
     "start": "pnpm run -C packages/tosu run:dev",
@@ -21,23 +21,23 @@
     "lint:fix": "eslint --fix --ext .ts,.d.ts ."
   },
   "devDependencies": {
-    "@eslint/eslintrc": "^3.3.6",
+    "@eslint/eslintrc": "^3.3.7",
     "@eslint/js": "^9.39.5",
     "@trivago/prettier-plugin-sort-imports": "^5.2.2",
-    "@types/node": "^24.10.4",
-    "@typescript-eslint/eslint-plugin": "^8.66.0",
-    "@typescript-eslint/parser": "^8.66.0",
-    "commit-and-tag-version": "^13.1.2",
+    "@types/node": "^24.19.4",
+    "@typescript-eslint/eslint-plugin": "^8.75.0",
+    "@typescript-eslint/parser": "^8.75.0",
+    "commit-and-tag-version": "^13.6.0",
     "eslint": "^9.39.5",
-    "eslint-config-prettier": "^10.1.8",
+    "eslint-config-prettier": "^10.2.0",
     "eslint-config-standard": "^17.1.0",
     "eslint-plugin-import": "^2.32.0",
     "eslint-plugin-n": "^17.23.1",
-    "eslint-plugin-prettier": "^5.5.4",
+    "eslint-plugin-prettier": "^5.5.7",
     "eslint-plugin-promise": "^7.2.1",
     "husky": "^9.1.7",
     "lint-staged": "^15.5.2",
-    "prettier": "^3.7.4",
+    "prettier": "^3.10.2",
     "tsconfig-paths": "^4.2.0",
     "typescript": "^6.0.3"
   },
@@ -56,6 +56,6 @@
     "url": "https://github.com/tosuapp/tosu/issues"
   },
   "engines": {
-    "node": ">=24.14.0 <25.0.0"
+    "node": ">=24.24.0 <25.0.0"
   }
 }

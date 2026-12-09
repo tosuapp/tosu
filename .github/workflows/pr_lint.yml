@@ -23,11 +23,11 @@ jobs:
       - name: Install Node.js 🔧
         uses: actions/setup-node@v7
         with:
-          node-version: 24.14.0
+          node-version: 24.24.0
 
       - name: Install Deps 🔧
         run: |
-          npm install -g pnpm@10.10.0
+          npm install -g pnpm@12.28.0
           pnpm install --frozen-lockfile
 
       - name: Lint PR (prettier)
