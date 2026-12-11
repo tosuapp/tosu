@@ -5,7 +5,7 @@
     "main": "dist/index.js",
     "bin": "dist/index.js",
     "scripts": {
-        "genver": "npx genversion -es src/_version.js",
+        "genver": "genversion -es src/_version.js",
         "ts:run": "cross-env NODE_ENV=development tsx",
         "ts:compile": "rolldown -c rolldown.config.mjs",
         "watch": "pnpm run genver && pnpm run ts:run watch.ts",
