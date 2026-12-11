@@ -1,0 +1,93 @@
+name: Bug report
+description: Something is not working as expected
+type: bug
+labels: ["unlabeled"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Before opening a report, check the [wiki](https://github.com/tosuapp/tosu/wiki) and search for an existing issue.
+
+  - type: input
+    id: tosu-version
+    attributes:
+      label: tosu version
+      description: Shown in the dashboard footer, or the release you downloaded.
+      placeholder: 4.26.3
+    validations:
+      required: true
+
+  - type: dropdown
+    id: client
+    attributes:
+      label: osu! client
+      options:
+        - osu! stable
+        - osu! lazer
+        - osu! tourney
+    validations:
+      required: true
+
+  - type: input
+    id: client-version
+    attributes:
+      label: osu! version
+      description: The client build, e.g. `2026.1117.0` for lazer, or the stable release date.
+      placeholder: 2026.1117.0
+    validations:
+      required: true
+
+  - type: input
+    id: os
+    attributes:
+      label: Operating system
+      description: Include the distro if you are on Linux.
+      placeholder: Windows 11 24H2 / Arch Linux
+    validations:
+      required: true
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: What is affected?
+      options:
+        - tosu (dashboard, settings, API)
+        - in-game overlay
+        - an overlay
+        - something else
+    validations:
+      required: true
+
+  - type: markdown
+    attributes:
+      value: |
+        ### Debug report
+
+        Open `http://127.0.0.1:24050/api/generateReport` (use your own IP and port if you changed them) and save the downloaded `tosu-report-*.html`. Drag it into the issue after submitting. If it is too large, compress it to `.zip` or `.rar` first. The report contains your logs, settings and system information, so give it a quick look before posting.
+
+  - type: textarea
+    id: issue
+    attributes:
+      label: What happens?
+      description: Describe the problem, and what you expected instead.
+    validations:
+      required: true
+
+  - type: textarea
+    id: media
+    attributes:
+      label: Screenshots or video
+      description: Drag files here or paste a link. Only needed if it helps show the problem.
+    validations:
+      required: false
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      value: |
+        1.
+        2.
+        3.
+    validations:
+      required: true

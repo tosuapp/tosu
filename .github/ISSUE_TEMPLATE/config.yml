@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Discord
+    url: https://discord.gg/WX7BTs8kwh
+    about: General help, questions and setup support.
+  - name: Wiki
+    url: https://github.com/tosuapp/tosu/wiki
+    about: Documentation for the API, overlay settings and the in-game overlay.

@@ -4,6 +4,61 @@ Thank you for your interest in contributing to tosu! We welcome contributions of
 
 All contributions happen through GitHub Pull Requests.
 
+## Development Setup
+
+To build and run tosu locally, you need the following tools installed on your system:
+
+* **Node.js**: 24.14 or newer, below 25 (see `engines` in `package.json`).
+* **pnpm**: the package manager used by the monorepo workspace (`packageManager` in `package.json`).
+* **C++ Build Tools**: such as Visual Studio Build Tools (Windows) or build-essential (Linux), required by node-gyp to compile the `tsprocess` native addon.
+
+### Project Setup
+
+1. Clone the repository:
+   ```bash
+   git clone https://github.com/tosuapp/tosu.git
+   cd tosu
+   ```
+
+2. Install dependencies (this also builds the native `tsprocess` C++ addon):
+   ```bash
+   pnpm install
+   ```
+
+### Running in Development
+
+Start tosu in development mode with hot-reloading:
+```bash
+pnpm run watch
+```
+This compiles the packages and runs the main server. The software polls for a running osu! or osu!lazer process and attaches to it automatically.
+
+Standard mode (without hot-reloading):
+```bash
+pnpm run start
+```
+
+### Running Specific Files
+
+To develop or test specific components, use the sub-package ts runner:
+```bash
+pnpm --filter tosu run ts:run <file-path>
+```
+
+### Compilation
+
+You can compile a single self-contained binary. Build output is placed in `packages/tosu/dist/`.
+
+* **Windows**:
+  ```bash
+  pnpm build:win
+  ```
+
+* **Linux**:
+  ```bash
+  pnpm build:linux
+  ```
+
 ## Development Workflow
 
 1. **Fork & Clone**: Fork the repository on GitHub and clone your fork locally.
@@ -39,11 +94,10 @@ Do not include co-authoring footers in your commits. Keep commit descriptions sh
 
 ### Pull Requests
 When submitting a Pull Request, please fill out the PR description with the following sections:
-1. **Problem**: Clear description of the issue or feature you are addressing.
-2. **Solution**: Explain how your code resolves the problem.
-3. **Affected Files**: List of modified files.
-4. **Verification**: Outline how you tested the changes (what game version, config, etc.).
-5. **AI Declaration**: Declare if you used generative AI tools to assist in writing the code (specify the company, model, and version).
+1. **What**: What the PR changes.
+2. **Why**: The problem it solves, or the reason for the change.
+3. **Verification**: Outline how you tested the changes (what game version, config, etc.).
+4. **AI Declaration**: Declare if you used generative AI tools to assist in writing the code (specify the company, model, and version).
 
 ## Generative AI Policy
 
