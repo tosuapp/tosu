@@ -7,7 +7,7 @@
   "main": "index.ts",
   "scripts": {},
   "dependencies": {
-    "adm-zip": "^0.6.0",
+    "adm-zip": "^0.6.1",
     "dotenv": "^16.6.1"
   }
 }

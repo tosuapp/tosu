@@ -5,7 +5,7 @@
     "main": "dist/index.js",
     "bin": "dist/index.js",
     "scripts": {
-        "genver": "npx genversion -es src/_version.js",
+        "genver": "genversion -es src/_version.js",
         "ts:run": "cross-env NODE_ENV=development tsx",
         "ts:compile": "rolldown -c rolldown.config.mjs",
         "watch": "pnpm run genver && pnpm run ts:run watch.ts",
@@ -26,16 +26,15 @@
         "osu-standard-stable": "^5.0.1",
         "osu-taiko-stable": "^5.0.1",
         "resedit": "^2.0.3",
-        "semver": "^7.7.3",
+        "semver": "^7.8.6",
         "tsprocess": "workspace:*"
     },
     "devDependencies": {
         "@types/semver": "^7.7.1",
-        "@yao-pkg/pkg": "^6.22.0",
+        "@yao-pkg/pkg": "^6.26.3",
         "cross-env": "^7.0.3",
         "genversion": "^3.2.0",
-        "rolldown": "^1.2.3",
-        "rollup-plugin-copy": "^3.5.0",
-        "tsx": "^4.23.7"
+        "rolldown": "^1.4.0",
+        "tsx": "^4.23.15"
     }
 }
