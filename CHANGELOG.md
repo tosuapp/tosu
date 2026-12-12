@@ -2,6 +2,32 @@
 
 All notable changes to this project will be documented in this file. See [commit-and-tag-version](https://github.com/absolute-version/commit-and-tag-version) for commit guidelines.
 
+## [4.27.0](https://github.com/tosuapp/tosu/compare/v4.26.3...v4.27.0) (2026-12-12)
+
+### Features
+
+* use a single ingame overlay profile ([ba3b403](https://github.com/tosuapp/tosu/commit/ba3b40369effa94f22aced41fc7239229c839f91))
+
+### Bug Fixes
+
+* account for judged slider tails in max achievable score. ([61a7775](https://github.com/tosuapp/tosu/commit/61a77753ecaf37a28ebd3700c1b8a414e5012417))
+* Actually use specified beatmap path (/api/calculate/pp) ([796dd46](https://github.com/tosuapp/tosu/commit/796dd4648e62929c5cfae529346f72311f15892b))
+* convert leaderboard entries per ruleset. ([790b3b0](https://github.com/tosuapp/tosu/commit/790b3b0eb0c7404516cb63872cb1e52818092f71))
+* derive ingame overlay urls from folder name ([b1b8a0d](https://github.com/tosuapp/tosu/commit/b1b8a0d0f8016cf27ebc1523db3e28c75f9326bf))
+* fill in live streamcompanion tokens. ([6e16221](https://github.com/tosuapp/tosu/commit/6e16221bdbf8c86dd2d73c684a21047b9e21f3ac))
+* fill in streamcompanion map and time tokens. ([2d1eb3e](https://github.com/tosuapp/tosu/commit/2d1eb3e69319921cae433833ed044a15d8a1d7b3))
+* include missed droplets in catch accuracy. ([fbded96](https://github.com/tosuapp/tosu/commit/fbded962ee1bbea23983c0032a7eac71c4f7e084))
+* keep mania 300s as greats in full-combo projections. ([cfd480d](https://github.com/tosuapp/tosu/commit/cfd480da3c940cd66d4c98398bb61c52a763d83e))
+* point empty counters list link to /available ([#737](https://github.com/tosuapp/tosu/issues/737)) ([3202d11](https://github.com/tosuapp/tosu/commit/3202d119166faa3c36cb1344d8bf5b98ec031220))
+* project the best possible grade from current judgements. ([b8eefdc](https://github.com/tosuapp/tosu/commit/b8eefdc0461d5dd8a91e3ecc1049388ec93c0d52))
+* read mania judgement counts from stable leaderboard. ([aaa914e](https://github.com/tosuapp/tosu/commit/aaa914e9ad0ff25aea2fad884c1113597f09e713))
+* read stable 16-bit score fields as unsigned. ([4e47b3c](https://github.com/tosuapp/tosu/commit/4e47b3c038ffea1b2f0f1563b0b536bab4ce7c4c))
+* read the lazer user pp decimal as unsigned. ([8f7a4c0](https://github.com/tosuapp/tosu/commit/8f7a4c0c63af25150c4e8aa895a7e7fe18ef70f3))
+* remove npx from genver script and pre-commit hook ([b3f38c6](https://github.com/tosuapp/tosu/commit/b3f38c6026109624ce937c3b35b7cdd406819528))
+* stop revalidating enabled overlays on peer saves. ([d4f3bff](https://github.com/tosuapp/tosu/commit/d4f3bff8383fb38e5cf62f8034148fe0f83c8716))
+* treat fade in as a silver-grade mod. ([611d4f0](https://github.com/tosuapp/tosu/commit/611d4f0212ecc3ecf0e6f9f9da8b485395917a7e))
+* upgrade lazer mania s grades to x when no imperfect hits are present. ([c0a7d5c](https://github.com/tosuapp/tosu/commit/c0a7d5cf14b18de4ec61f6e30dabd1ea060e7a62))
+
 ## [4.26.3](https://github.com/tosuapp/tosu/compare/v4.26.2...v4.26.3) (2026-10-23)
 
 ### Bug Fixes
