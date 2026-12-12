@@ -36,12 +36,12 @@ import { Gameplay } from '@/states/gameplay';
 import type { LeaderboardPlayer as MemoryLeaderboardPlayer } from '@/states/types';
 import { calculateGrade } from '@/utils/calculators';
 import { fixDecimals } from '@/utils/converters';
-import { toLegacyHits } from '@/utils/hitResult';
+import { toLeaderboardHits, toLegacyHits } from '@/utils/hitResult';
 import type { CalculateMods } from '@/utils/osuMods.types';
 
 const convertMemoryPlayerToResult = (
     memoryPlayer: MemoryLeaderboardPlayer,
-    gameMode: any,
+    gameMode: number,
     client: ClientType
 ): Leaderboard => ({
     isFailed: memoryPlayer.isPassing === false,
@@ -55,14 +55,7 @@ const convertMemoryPlayerToResult = (
     score: memoryPlayer.score,
     accuracy: memoryPlayer.accuracy,
 
-    hits: {
-        300: memoryPlayer.statistics.great,
-        geki: memoryPlayer.statistics.perfect,
-        100: memoryPlayer.statistics.ok,
-        katu: memoryPlayer.statistics.good,
-        50: memoryPlayer.statistics.meh,
-        0: memoryPlayer.statistics.miss
-    },
+    hits: toLeaderboardHits(gameMode, memoryPlayer.statistics),
 
     combo: {
         current: memoryPlayer.combo,
@@ -364,11 +357,7 @@ export const buildResult = (instanceManager: InstanceManager): ApiAnswer => {
         },
         play: buildPlay(gameplay, beatmapPP, currentMods),
         leaderboard: gameplay.leaderboardScores.map((slot) =>
-            convertMemoryPlayerToResult(
-                slot,
-                Rulesets[gameplay.mode],
-                osuInstance.client
-            )
+            convertMemoryPlayerToResult(slot, gameplay.mode, osuInstance.client)
         ),
         performance: {
             accuracy: beatmapPP.ppAcc,
@@ -616,8 +605,7 @@ const buildLazerTourneyData = (
                                 client.score!.mode,
                                 client.score!.statistics
                             ),
-                            // TODO: ADD SLIDERBREAKS
-                            sliderBreaks: 0
+                            sliderBreaks: 0 // Not exposed by lazer spectator score info.
                         },
 
                         // not supported

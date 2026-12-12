@@ -186,11 +186,12 @@ export interface scAPI {
     plays: number;
     tags: string;
     source: string;
+    lb: string;
 
     starsNomod: number;
     comboLeft: number;
 
-    localTime: number;
+    localTime: string;
     localTimeISO: string;
 
     sl: number;

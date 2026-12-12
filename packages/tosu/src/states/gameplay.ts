@@ -3,6 +3,7 @@ import {
     GradualDifficulty,
     type ScoreInfoData
 } from '@tosuapp/lazer-calculator-prebuilt';
+import { SlidableObject } from 'osu-parsers';
 
 import { AbstractInstance } from '@/instances';
 import { AbstractState } from '@/states/index';
@@ -14,7 +15,11 @@ import type {
 import { calculateGrade } from '@/utils/calculators';
 import { defaultCalculatedMods } from '@/utils/osuMods';
 import { type CalculateMods } from '@/utils/osuMods.types';
-import { calculateFcScore, calculateMaxAchievableScore } from '@/utils/score';
+import {
+    calculateCurrentFcScore,
+    calculateFcScore,
+    calculateMaxAchievableScore
+} from '@/utils/score';
 
 export const defaultStatistics = {
     miss: 0,
@@ -90,6 +95,17 @@ export class Gameplay extends AbstractState {
     leaderboardScores: LeaderboardPlayer[] = [];
 
     private cachedkeys: string = '';
+
+    private projectionCache = {
+        key: '',
+        lazerBase: 0,
+        judgementCount: 0
+    };
+
+    private sliderTailCache = {
+        key: '',
+        endTimes: [] as number[]
+    };
 
     previousState: string = '';
     previousPlayTime = 0;
@@ -253,7 +269,7 @@ export class Gameplay extends AbstractState {
             this.hitMissPrev = this.statistics.miss;
             this.comboPrev = this.combo;
 
-            this.updateGrade(menu.objectCount);
+            this.updateGrade(menu.objectCount, menu.checksum);
             this.updateStarsAndPerformance();
             this.updateLeaderboard();
 
@@ -384,7 +400,314 @@ export class Gameplay extends AbstractState {
         return Math.sqrt(Math.max(variance, 0)) * 10;
     }
 
-    private updateGrade(objectCount: number) {
+    /**
+     * Caches the maximum score values used to project the best possible accuracy.
+     *
+     * For lazer this is the weighted maximum base score from `maximumStatistics`;
+     * for stable it is the total judgment count from the parsed beatmap.
+     */
+    private getProjectionBase(checksum: string) {
+        const key = `${this.game.client}:${this.mode}:${checksum}:${this.mods.checksum}`;
+
+        if (this.projectionCache.key === key) {
+            return this.projectionCache;
+        }
+
+        const cache = {
+            key,
+            lazerBase: 0,
+            judgementCount: 0
+        };
+
+        if (this.game.client === ClientType.lazer) {
+            const max = this.maximumStatistics;
+
+            switch (this.mode) {
+                case 0:
+                    cache.lazerBase =
+                        300 * max.great +
+                        150 * max.sliderTailHit +
+                        30 * max.largeTickHit +
+                        10 * max.smallTickHit;
+                    break;
+                case 1:
+                    cache.lazerBase = 300 * max.great;
+                    break;
+                case 2:
+                    cache.lazerBase =
+                        300 * (max.great + max.largeTickHit + max.smallTickHit);
+                    break;
+                case 3:
+                    cache.lazerBase = 305 * max.perfect;
+                    break;
+            }
+        } else {
+            const { beatmapPP } = this.game.getServices(['beatmapPP']);
+            const maxScore = beatmapPP.maxScore;
+
+            if (maxScore) {
+                switch (this.mode) {
+                    case 2:
+                        cache.judgementCount =
+                            maxScore.greats +
+                            maxScore.largeTickHits +
+                            maxScore.smallTickHits;
+                        break;
+                    case 3:
+                        cache.judgementCount = maxScore.perfects;
+                        break;
+                }
+            }
+        }
+
+        if (cache.lazerBase > 0 || cache.judgementCount > 0) {
+            this.projectionCache = cache;
+        }
+
+        return cache;
+    }
+
+    /**
+     * Mirrors lazer's `ScoreProcessor.MaximumAccuracy`: keeps the current results
+     * and assumes every remaining object is hit with its maximum result.
+     *
+     * @see https://github.com/ppy/osu/blob/6de01889181489597befc0aa2e6b2477b8cfd571/osu.Game/Rulesets/Scoring/ScoreProcessor.cs#L391-L395
+     */
+    private calculateLazerMaximumAccuracy(checksum: string): number | null {
+        const { lazerBase } = this.getProjectionBase(checksum);
+
+        if (lazerBase <= 0) {
+            return null;
+        }
+
+        const hits = this.statistics;
+        let currentBase = 0;
+        let currentMaxBase = 0;
+
+        switch (this.mode) {
+            case 0: {
+                currentBase =
+                    300 * hits.great +
+                    100 * hits.ok +
+                    50 * hits.meh +
+                    150 * hits.sliderTailHit +
+                    30 * hits.largeTickHit +
+                    10 * hits.smallTickHit;
+
+                const maxTailHits = this.maximumStatistics.sliderTailHit;
+                const judgedTails =
+                    maxTailHits > 0
+                        ? this.getJudgedSliderTails(checksum)
+                        : null;
+                const correctedTails = judgedTails ?? hits.sliderTailHit;
+                const missedTails =
+                    judgedTails !== null
+                        ? Math.max(0, judgedTails - hits.sliderTailHit)
+                        : 0;
+
+                currentMaxBase =
+                    300 *
+                        (hits.great +
+                            hits.ok +
+                            hits.meh +
+                            Math.max(0, hits.miss - missedTails)) +
+                    150 * correctedTails +
+                    30 * (hits.largeTickHit + hits.largeTickMiss) +
+                    10 * (hits.smallTickHit + hits.smallTickMiss);
+
+                break;
+            }
+            case 1: {
+                currentBase = 300 * hits.great + 150 * hits.ok;
+                currentMaxBase = 300 * (hits.great + hits.ok + hits.miss);
+                break;
+            }
+            case 2: {
+                const caught = hits.great + hits.ok + hits.meh;
+                currentBase = 300 * caught;
+                currentMaxBase =
+                    300 * (caught + hits.miss + hits.smallTickMiss);
+                break;
+            }
+            case 3: {
+                currentBase =
+                    305 * hits.perfect +
+                    300 * hits.great +
+                    200 * hits.good +
+                    100 * hits.ok +
+                    50 * hits.meh;
+
+                currentMaxBase =
+                    305 *
+                    (hits.perfect +
+                        hits.great +
+                        hits.good +
+                        hits.ok +
+                        hits.meh +
+                        hits.miss);
+
+                break;
+            }
+            default:
+                return null;
+        }
+
+        return this.projectAccuracy(currentBase, currentMaxBase, lazerBase);
+    }
+
+    /**
+     * Projects the best possible accuracy for stable mania and catch.
+     */
+    private calculateStableMaximumAccuracy(checksum: string): number | null {
+        const { judgementCount } = this.getProjectionBase(checksum);
+
+        if (judgementCount <= 0) {
+            return null;
+        }
+
+        const hits = this.statistics;
+
+        if (this.mode === 3) {
+            const perfectWeight = this.mods.array.some(
+                (mod) => mod.acronym === 'V2'
+            )
+                ? 61
+                : 60;
+
+            const totalHits =
+                hits.perfect +
+                hits.great +
+                hits.good +
+                hits.ok +
+                hits.meh +
+                hits.miss;
+            const remaining = Math.max(0, judgementCount - totalHits);
+
+            const numerator =
+                perfectWeight * hits.perfect +
+                60 * hits.great +
+                40 * hits.good +
+                20 * hits.ok +
+                10 * hits.meh +
+                perfectWeight * remaining;
+            const denominator = (totalHits + remaining) * perfectWeight;
+
+            if (denominator === 0) {
+                return null;
+            }
+
+            return (numerator / denominator) * 100;
+        }
+
+        const caught = hits.great + hits.ok + hits.meh;
+        const totalHits = caught + hits.miss + hits.smallTickMiss;
+        const remaining = Math.max(0, judgementCount - totalHits);
+        const denominator = totalHits + remaining;
+
+        if (denominator === 0) {
+            return null;
+        }
+
+        return ((caught + remaining) / denominator) * 100;
+    }
+
+    /**
+     * Counts slider tails whose end time has already passed.
+     *
+     * Used by lazer standard projection to distinguish missed tails from tails
+     * that have not been judged yet. The sorted end times are cached per beatmap.
+     */
+    private getJudgedSliderTails(checksum: string): number | null {
+        const key = `${checksum}:${this.mode}`;
+
+        if (this.sliderTailCache.key !== key) {
+            const { beatmapPP } = this.game.getServices(['beatmapPP']);
+            const beatmap = beatmapPP.lazerBeatmap;
+
+            if (!beatmap) {
+                return null;
+            }
+
+            const endTimes = beatmap.hitObjects
+                .filter(
+                    (object): object is SlidableObject =>
+                        object instanceof SlidableObject
+                )
+                .map((object) => object.endTime)
+                .sort((a, b) => a - b);
+
+            this.sliderTailCache = { key, endTimes };
+        }
+
+        const { global } = this.game.getServices(['global']);
+        const endTimes = this.sliderTailCache.endTimes;
+
+        let low = 0;
+        let high = endTimes.length;
+
+        while (low < high) {
+            const middle = (low + high) >> 1;
+
+            if (endTimes[middle] <= global.playTime) {
+                low = middle + 1;
+            } else {
+                high = middle;
+            }
+        }
+
+        return low;
+    }
+
+    /**
+     * Slider tails that are already missed and can no longer be recovered.
+     * Only meaningful for lazer standard.
+     */
+    private getMissedSliderTails(checksum: string): number {
+        if (
+            this.game.client !== ClientType.lazer ||
+            this.mode !== 0 ||
+            this.maximumStatistics.sliderTailHit <= 0
+        ) {
+            return 0;
+        }
+
+        const judgedTails = this.getJudgedSliderTails(checksum);
+
+        if (judgedTails === null) {
+            return 0;
+        }
+
+        return Math.max(0, judgedTails - this.statistics.sliderTailHit);
+    }
+
+    /**
+     * Projects accuracy from the current base score and the maximum score of the
+     * remaining objects. `maxBase - currentMaxBase` is the maximum base score
+     * still obtainable.
+     */
+    private projectAccuracy(
+        currentBase: number,
+        currentMaxBase: number,
+        maxBase: number
+    ): number {
+        if (maxBase <= 0) {
+            return this.accuracy;
+        }
+
+        const remainingBase = Math.max(0, maxBase - currentMaxBase);
+        const accuracy = (currentBase + remainingBase) / maxBase;
+
+        return Math.min(accuracy, 1) * 100;
+    }
+
+    /**
+     * Computes the best possible final grade from the current judgments.
+     *
+     * The accuracy-based modes (stable mania/catch and every lazer mode) get a
+     * projected `MaximumAccuracy`-style accuracy; stable standard/taiko keep the
+     * existing hit-count projection, since their grade is based on 300 ratios.
+     */
+    private updateGrade(objectCount: number, checksum: string) {
         this.gradeCurrent = calculateGrade({
             isLazer: this.game.client === ClientType.lazer,
 
@@ -395,14 +718,23 @@ export class Gameplay extends AbstractState {
             statistics: this.statistics
         });
 
-        this.gradeExpected = calculateGrade({
-            isLazer: this.game.client === ClientType.lazer,
+        let expectedAccuracy = this.accuracy;
+        let expectedStatistics: Statistics = this.statistics;
 
-            mods: this.mods.array,
-            mode: this.mode,
-            accuracy: this.accuracy,
+        if (this.game.client === ClientType.lazer) {
+            const projected = this.calculateLazerMaximumAccuracy(checksum);
 
-            statistics: Object.assign({}, this.statistics, {
+            if (projected !== null) {
+                expectedAccuracy = projected;
+            }
+        } else if (this.mode === 2 || this.mode === 3) {
+            const projected = this.calculateStableMaximumAccuracy(checksum);
+
+            if (projected !== null) {
+                expectedAccuracy = projected;
+            }
+        } else {
+            expectedStatistics = Object.assign({}, this.statistics, {
                 great:
                     this.statistics.great +
                     objectCount -
@@ -410,7 +742,17 @@ export class Gameplay extends AbstractState {
                     this.statistics.ok -
                     this.statistics.meh -
                     this.statistics.miss
-            } as Statistics)
+            } as Statistics);
+        }
+
+        this.gradeExpected = calculateGrade({
+            isLazer: this.game.client === ClientType.lazer,
+
+            mods: this.mods.array,
+            mode: this.mode,
+            accuracy: expectedAccuracy,
+
+            statistics: expectedStatistics
         });
     }
 
@@ -539,12 +881,22 @@ export class Gameplay extends AbstractState {
             );
 
             const currDiff = currDiffAttrs.getData();
+            beatmapPP.currAttributes.remainingCombo = Math.max(
+                beatmapPP.calculatedMapAttributes.maxCombo - currDiff.maxCombo,
+                0
+            );
             beatmapPP.updateCurrentAttributes(
                 currDiff.stars,
                 currPerformance.pp
             );
 
             beatmapPP.updatePPAttributes('curr', currPerformance);
+
+            const currentFcPerformance = currentBeatmap.calculatePerformance(
+                currDiffAttrs,
+                calculateCurrentFcScore(currentBeatmap, scoreInfo, currDiff)
+            );
+            beatmapPP.currAttributes.currentFcPP = currentFcPerformance.pp;
 
             const maxAchievablePerformance =
                 currentBeatmap.calculatePerformance(
@@ -555,7 +907,8 @@ export class Gameplay extends AbstractState {
                         scoreInfo,
                         currDiff,
                         beatmapPP.maxScore,
-                        beatmapPP.difficultyAttributes.getData()
+                        beatmapPP.difficultyAttributes.getData(),
+                        this.getMissedSliderTails(menu.checksum)
                     )
                 );
 

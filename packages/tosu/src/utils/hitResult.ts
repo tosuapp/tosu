@@ -35,6 +35,65 @@ export function fromLegacyHitResults(mode: number, hits: Hits2): Statistics {
 }
 
 /**
+ * Converts lazer-style hit statistics into the legacy leaderboard hit format.
+ *
+ * The legacy fields keep different meanings per ruleset:
+ * - osu!standard: `geki` and `katu` are unused
+ * - osu!taiko: `geki` is the bonus (large) count, `katu` is unused
+ * - osu!catch: `katu` is the number of missed droplets
+ * - osu!mania: `geki` is MAX/320, `katu` is 200
+ *
+ * @param mode Ruleset id (0 osu!, 1 taiko, 2 catch, 3 mania)
+ * @param statistics Lazer-style statistics to convert
+ */
+export function toLeaderboardHits(mode: number, statistics: Statistics): Hits2 {
+    switch (mode) {
+        case 1:
+            // taiko: Geki is the only legacy bonus count, Katu is unused.
+            return {
+                '300': statistics.great,
+                geki: statistics.largeBonus,
+                '100': statistics.ok,
+                katu: 0,
+                '50': 0,
+                '0': statistics.miss
+            };
+
+        case 2:
+            // catch: countKatu is the number of missed droplets.
+            return {
+                '300': statistics.great,
+                geki: 0,
+                '100': statistics.ok,
+                katu: statistics.smallTickMiss,
+                '50': statistics.meh,
+                '0': statistics.miss
+            };
+
+        case 3:
+            // mania: Geki is MAX/320, Katu is 200.
+            return {
+                '300': statistics.great,
+                geki: statistics.perfect,
+                '100': statistics.ok,
+                katu: statistics.good,
+                '50': statistics.meh,
+                '0': statistics.miss
+            };
+
+        default:
+            return {
+                '300': statistics.great,
+                geki: 0,
+                '100': statistics.ok,
+                katu: 0,
+                '50': statistics.meh,
+                '0': statistics.miss
+            };
+    }
+}
+
+/**
  * Perform conversion from lazer hit statistics to legacy hit results
  */
 export function toLegacyHits(mode: number, statistics: Statistics): Hits3 {

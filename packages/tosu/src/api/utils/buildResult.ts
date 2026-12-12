@@ -13,27 +13,32 @@ import type { IUserProtected } from '@/memory/types';
 import type { LeaderboardPlayer as MemoryLeaderboardPlayer } from '@/states/types';
 import { calculateGrade } from '@/utils/calculators';
 import { fixDecimals } from '@/utils/converters';
-import { toLegacyHits } from '@/utils/hitResult';
+import { toLeaderboardHits, toLegacyHits } from '@/utils/hitResult';
 import type { CalculateMods } from '@/utils/osuMods.types';
 
 const convertMemoryPlayerToResult = (
-    memoryPlayer: MemoryLeaderboardPlayer
-): LeaderboardPlayer => ({
-    name: memoryPlayer.name,
-    score: memoryPlayer.score,
-    combo: memoryPlayer.combo,
-    maxCombo: memoryPlayer.maxCombo,
-    mods: memoryPlayer.mods.name,
-    h300: memoryPlayer.statistics.great,
-    geki: memoryPlayer.statistics.perfect,
-    h100: memoryPlayer.statistics.ok,
-    katu: memoryPlayer.statistics.good,
-    h50: memoryPlayer.statistics.meh,
-    h0: memoryPlayer.statistics.miss,
-    team: memoryPlayer.team,
-    position: memoryPlayer.position,
-    isPassing: Number(memoryPlayer.isPassing)
-});
+    memoryPlayer: MemoryLeaderboardPlayer,
+    mode: number
+): LeaderboardPlayer => {
+    const hits = toLeaderboardHits(mode, memoryPlayer.statistics);
+
+    return {
+        name: memoryPlayer.name,
+        score: memoryPlayer.score,
+        combo: memoryPlayer.combo,
+        maxCombo: memoryPlayer.maxCombo,
+        mods: memoryPlayer.mods.name,
+        h300: hits['300'],
+        geki: hits.geki,
+        h100: hits['100'],
+        katu: hits.katu,
+        h50: hits['50'],
+        h0: hits['0'],
+        team: memoryPlayer.team,
+        position: memoryPlayer.position,
+        isPassing: Number(memoryPlayer.isPassing)
+    };
+};
 
 export const buildResult = (instanceManager: InstanceManager): ApiAnswer => {
     const osuInstance = instanceManager.getInstance(
@@ -210,10 +215,11 @@ export const buildResult = (instanceManager: InstanceManager): ApiAnswer => {
                 hasLeaderboard: gameplay.leaderboardScores.length > 0,
                 isVisible: gameplay.isLeaderboardVisible,
                 ourplayer: convertMemoryPlayerToResult(
-                    gameplay.leaderboardPlayer
+                    gameplay.leaderboardPlayer,
+                    gameplay.mode
                 ),
-                slots: gameplay.leaderboardScores.map(
-                    convertMemoryPlayerToResult
+                slots: gameplay.leaderboardScores.map((slot) =>
+                    convertMemoryPlayerToResult(slot, gameplay.mode)
                 )
             },
             _isReplayUiHidden: gameplay.isReplayUiHidden
@@ -318,8 +324,7 @@ const buildLazerTourneyData = (
                         katu: client.score!.statistics.good,
                         50: client.score!.statistics.meh,
                         0: client.score!.statistics.miss,
-                        // TODO: ADD SLIDERBREAKS
-                        sliderBreaks: 0,
+                        sliderBreaks: 0, // Not exposed by lazer spectator score info.
                         grade: {
                             current: calculateGrade({
                                 isLazer: true,

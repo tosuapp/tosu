@@ -12,6 +12,7 @@ import type {
  * @param curDiff Current difficulty attributes.
  * @param max Maximum possible score.
  * @param beatmapDiff Current beatmap difficulty attributes.
+ * @param missedSliderTails Slider tails that are already missed and cannot be recovered.
  */
 export function calculateMaxAchievableScore(
     beatmap: PlayBeatmap,
@@ -19,9 +20,15 @@ export function calculateMaxAchievableScore(
     current: ScoreInfoData,
     curDiff: DifficultyAttrsData,
     max: ScoreInfoData,
-    beatmapDiff: DifficultyAttrsData
+    beatmapDiff: DifficultyAttrsData,
+    missedSliderTails = 0
 ): ScoreInfoData {
     const score = populateMaxHits(beatmap.mode, current, curDiff, max);
+    if (beatmap.mode === 0 && missedSliderTails > 0) {
+        const tails = Math.min(missedSliderTails, current.misses);
+        score.greats += tails;
+        score.misses -= tails;
+    }
     // Calculate max achievable combo using current max combo or current combo plus remaining combo
     const remainingCombo = max.maxCombo - curDiff.maxCombo;
     score.maxCombo = Math.max(score.maxCombo, combo + remainingCombo);
@@ -29,7 +36,8 @@ export function calculateMaxAchievableScore(
     // If the current score is a legacy score and std, calculate the max achievable score.
     // This is required because std pp calculation uses legacy score values for miss estimation.
     // See https://osu.ppy.sh/wiki/en/Gameplay/Score/ScoreV1/osu%21 for formula reference.
-    // REMOVE: When there are proper way to calculate total score.
+    // Approximates the legacy ScoreV1 total score; a proper implementation needs a
+    // port of osu!'s OsuLegacyScoreSimulator.
     if (current.isLegacyScore && beatmap.mode === 0) {
         // Combo multiplier sum base in remaining section.
         const comboMultiplierBase =
@@ -90,6 +98,43 @@ export function calculateFcScore(
 }
 
 /**
+ * Calculate the score for the map as it stands now, assuming no misses and
+ * full combo for every object played so far. Objects after the current
+ * progress are ignored. This is StreamCompanion's live `noChokePp`.
+ * @param beatmap Current beatmap.
+ * @param current Current score data.
+ * @param curDiff Difficulty attributes of the objects played so far.
+ */
+export function calculateCurrentFcScore(
+    beatmap: PlayBeatmap,
+    current: ScoreInfoData,
+    curDiff: DifficultyAttrsData
+): ScoreInfoData {
+    const score = { ...current };
+
+    score.maxCombo = curDiff.maxCombo;
+
+    // Remove misses and combo breaks, replacing them with maximum hits.
+    setMaxHit(
+        beatmap.mode,
+        score,
+        getMaxHit(beatmap.mode, score) + current.misses + current.comboBreaks
+    );
+    score.comboBreaks = 0;
+    score.misses = 0;
+
+    // Assume every slider and tick played so far was hit.
+    score.sliderEndHits = curDiff.nSliders;
+    score.largeTickHits += current.largeTickMisses;
+    score.largeTickMisses = 0;
+    score.smallTickHits += current.smallTickMisses;
+    score.smallTickMisses = 0;
+
+    score.accuracy = beatmap.calculateAccuracy(score);
+    return score;
+}
+
+/**
  * Populate the remaining maximum hit results for the current beatmap
  * @param mode Current game mode.
  * @param current Current score data.
@@ -117,6 +162,7 @@ function populateMaxHits(
         mode,
         score,
         getMaxHit(mode, max) -
+            (mode === 3 ? current.greats : 0) -
             current.goods -
             current.oks -
             current.mehs -
@@ -153,10 +199,10 @@ function getMaxHit(mode: number, score: ScoreInfoData) {
 }
 
 /**
- * Approximate the total accuracy score for osu! based on hit objects.
- * The returned accuracy score doesn't include any bonus scores.
- *
- * REMOVE: When there are proper way to calculate total score.
+ * Approximate the accuracy portion of osu!'s legacy ScoreV1 total score.
+ * The returned value doesn't include bonus scores and is only used to project
+ * max achievable legacy scores. A proper implementation needs a port of osu!'s
+ * OsuLegacyScoreSimulator.
  */
 function stdMaxAccScore(diff: DifficultyAttrsData): number {
     return (

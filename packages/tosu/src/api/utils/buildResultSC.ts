@@ -15,6 +15,19 @@ import { toLegacyHits } from '@/utils/hitResult';
 
 import type { ApiAnswer } from '../types/sc';
 
+/**
+ * Formats a date as local time with seven fractional digits, matching how
+ * StreamCompanion serializes its `localTime` `TimeSpan` token.
+ */
+const formatLocalTime = (date: Date): string => {
+    const pad = (value: number, length = 2) =>
+        String(value).padStart(length, '0');
+
+    return `${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(
+        date.getSeconds()
+    )}.${pad(date.getMilliseconds(), 3)}0000`;
+};
+
 export const buildResult = (instanceManager: InstanceManager): ApiAnswer => {
     const osuInstance = instanceManager.getInstance(
         instanceManager.focusedClient
@@ -50,11 +63,13 @@ export const buildResult = (instanceManager: InstanceManager): ApiAnswer => {
 
     const firstGraph = beatmapPP.strainsAll.series[0];
     const hits = toLegacyHits(gameplay.mode, gameplay.statistics);
+    const now = new Date();
+    const isoNow = now.toISOString();
     return {
         osuIsRunning: 1,
         chatIsEnabled: global.chatStatus > 0 ? 1 : 0,
         ingameInterfaceIsEnabled: global.showInterface ? 1 : 0,
-        isBreakTime: 0, // TODO
+        isBreakTime: beatmapPP.isBreak ? 1 : 0,
 
         banchoIsConnected: user.rawLoginStatus === 65793 ? 1 : 0,
         banchoId: user.id,
@@ -133,7 +148,14 @@ export const buildResult = (instanceManager: InstanceManager): ApiAnswer => {
             endTime: r.end,
             hasEffect: r.hasEffect
         })),
-        mapKiaiPoints: [], // TODO: add
+        // StreamCompanion pairs effect points, so a kiai section that never
+        // ends has no duration and is omitted.
+        mapKiaiPoints: beatmapPP.kiais
+            .filter((kiai) => kiai.end !== -1)
+            .map((kiai) => ({
+                startTime: kiai.start,
+                duration: kiai.end - kiai.start
+            })),
         mapPosition: formatMilliseconds(global.playTime), // convert to osu format
         mapTimingPoints: beatmapPP.timingPoints.map((r) => ({
             startTime: r.group?.startTime || 0,
@@ -269,7 +291,7 @@ export const buildResult = (instanceManager: InstanceManager): ApiAnswer => {
         strainPpIfMapEndsNow: fixDecimals(
             beatmapPP.currPPAttributes.ppDifficulty
         ),
-        noChokePp: fixDecimals(beatmapPP.currAttributes.fcPP), // TODO: idk if it's correct
+        noChokePp: fixDecimals(beatmapPP.currAttributes.currentFcPP),
 
         skin: global.skinFolder,
         skinPath: global.skinFolder,
@@ -290,12 +312,13 @@ export const buildResult = (instanceManager: InstanceManager): ApiAnswer => {
         plays: 0,
         tags: '',
         source: '',
+        lb: '',
 
         starsNomod: -1,
-        comboLeft: -1, // TODO: we dont have that
+        comboLeft: beatmapPP.currAttributes.remainingCombo,
 
-        localTime: 0,
-        localTimeISO: '0',
+        localTime: formatLocalTime(now),
+        localTimeISO: `${isoNow.slice(0, -1)}0000Z`,
 
         sl: -1,
         sv: -1,

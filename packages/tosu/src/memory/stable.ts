@@ -456,14 +456,14 @@ export class StableMemory extends AbstractMemory<OsuPatternData> {
                     this.process.readInt(resultScreenBase + 0x1c) + 0x8
                 );
             const mode = this.process.readInt(resultScreenBase + 0x64);
-            const maxCombo = this.process.readShort(resultScreenBase + 0x68);
+            const maxCombo = this.process.readUShort(resultScreenBase + 0x68);
             const score = this.process.readInt(resultScreenBase + 0x78);
-            const hit100 = this.process.readShort(resultScreenBase + 0x88);
-            const hit300 = this.process.readShort(resultScreenBase + 0x8a);
-            const hit50 = this.process.readShort(resultScreenBase + 0x8c);
-            const hitGeki = this.process.readShort(resultScreenBase + 0x8e);
-            const hitKatu = this.process.readShort(resultScreenBase + 0x90);
-            const hitMiss = this.process.readShort(resultScreenBase + 0x92);
+            const hit100 = this.process.readUShort(resultScreenBase + 0x88);
+            const hit300 = this.process.readUShort(resultScreenBase + 0x8a);
+            const hit50 = this.process.readUShort(resultScreenBase + 0x8c);
+            const hitGeki = this.process.readUShort(resultScreenBase + 0x8e);
+            const hitKatu = this.process.readUShort(resultScreenBase + 0x90);
+            const hitMiss = this.process.readUShort(resultScreenBase + 0x92);
 
             const date = netDateBinaryToDate(
                 this.process.readInt(resultScreenBase + 0xa4),
@@ -591,21 +591,21 @@ export class StableMemory extends AbstractMemory<OsuPatternData> {
             let maxCombo = 0;
             if (global.playTime >= beatmapPP.timings.firstObj - 100) {
                 // [[Ruleset + 0x64] + 0x38] + 0x88
-                hit100 = this.process.readShort(scoreBase + 0x88);
+                hit100 = this.process.readUShort(scoreBase + 0x88);
                 // [[Ruleset + 0x64] + 0x38] + 0x8A
-                hit300 = this.process.readShort(scoreBase + 0x8a);
+                hit300 = this.process.readUShort(scoreBase + 0x8a);
                 // [[Ruleset + 0x64] + 0x38] + 0x8C
-                hit50 = this.process.readShort(scoreBase + 0x8c);
+                hit50 = this.process.readUShort(scoreBase + 0x8c);
                 // [[Ruleset + 0x64] + 0x38] + 0x8E
-                hitGeki = this.process.readShort(scoreBase + 0x8e);
+                hitGeki = this.process.readUShort(scoreBase + 0x8e);
                 // [[Ruleset + 0x64] + 0x38] + 0x90
-                hitKatu = this.process.readShort(scoreBase + 0x90);
+                hitKatu = this.process.readUShort(scoreBase + 0x90);
                 // [[Ruleset + 0x64] + 0x38] + 0x92
-                hitMiss = this.process.readShort(scoreBase + 0x92);
+                hitMiss = this.process.readUShort(scoreBase + 0x92);
                 // [[Ruleset + 0x64] + 0x38] + 0x94
-                combo = this.process.readShort(scoreBase + 0x94);
+                combo = this.process.readUShort(scoreBase + 0x94);
                 // [[Ruleset + 0x64] + 0x38] + 0x68
-                maxCombo = this.process.readShort(scoreBase + 0x68);
+                maxCombo = this.process.readUShort(scoreBase + 0x68);
             }
 
             let mods = calculateMods(modsInt, true);
@@ -1290,12 +1290,12 @@ export class StableMemory extends AbstractMemory<OsuPatternData> {
         }
 
         const statistics = fromLegacyHitResults(mode, {
-            geki: this.process.readShort(entry + 0x8e),
-            '300': this.process.readShort(entry + 0x8a),
-            katu: this.process.readShort(entry + 0x90),
-            '100': this.process.readShort(entry + 0x88),
-            '50': this.process.readShort(entry + 0x8c),
-            '0': this.process.readShort(entry + 0x92)
+            geki: this.process.readUShort(entry + 0x8e),
+            '300': this.process.readUShort(entry + 0x8a),
+            katu: this.process.readUShort(entry + 0x90),
+            '100': this.process.readUShort(entry + 0x88),
+            '50': this.process.readUShort(entry + 0x8c),
+            '0': this.process.readUShort(entry + 0x92)
         });
 
         return {
@@ -1304,8 +1304,8 @@ export class StableMemory extends AbstractMemory<OsuPatternData> {
                 this.process.readInt(base + 0x8)
             ),
             score: this.process.readInt(base + 0x30),
-            combo: this.process.readShort(entry + 0x94),
-            maxCombo: this.process.readShort(entry + 0x68),
+            combo: this.process.readUShort(entry + 0x94),
+            maxCombo: this.process.readUShort(entry + 0x68),
             mods,
             accuracy: calculateAccuracy({
                 isLazer: false,

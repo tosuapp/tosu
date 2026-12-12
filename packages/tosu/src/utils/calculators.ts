@@ -24,6 +24,8 @@ export const calculateAccuracy = (params: {
         meh: number;
         /** h0 */
         miss: number;
+        /** catch: missed droplets */
+        smallTickMiss?: number;
     };
 }) => {
     const hits = params.statistics;
@@ -48,7 +50,11 @@ export const calculateAccuracy = (params: {
 
         case 2: {
             const totalHits =
-                hits.great + hits.ok + hits.meh + hits.good + hits.miss;
+                hits.great +
+                hits.ok +
+                hits.meh +
+                hits.miss +
+                (hits.smallTickMiss ?? 0);
             if (totalHits === 0) break;
 
             numerator = hits.great + hits.ok + hits.meh;
@@ -96,7 +102,8 @@ export const calculateGrade = (params: {
     statistics: Statistics;
 }): string => {
     const silver = params.mods.some(
-        (mod) => mod.acronym === 'FL' || mod.acronym === 'HD'
+        (mod) =>
+            mod.acronym === 'FL' || mod.acronym === 'HD' || mod.acronym === 'FI'
     );
 
     const accuracy = params.accuracy / 100;
@@ -130,8 +137,21 @@ export const calculateGrade = (params: {
 
             case 3: {
                 if (accuracy === 1) rank = silver ? 'XH' : 'X';
-                else if (accuracy >= 0.95) rank = silver ? 'SH' : 'S';
-                else if (accuracy >= 0.9) rank = 'A';
+                else if (accuracy >= 0.95) {
+                    const anyImperfect =
+                        params.statistics.good > 0 ||
+                        params.statistics.ok > 0 ||
+                        params.statistics.meh > 0 ||
+                        params.statistics.miss > 0;
+
+                    rank = anyImperfect
+                        ? silver
+                            ? 'SH'
+                            : 'S'
+                        : silver
+                          ? 'XH'
+                          : 'X';
+                } else if (accuracy >= 0.9) rank = 'A';
                 else if (accuracy >= 0.8) rank = 'B';
                 else if (accuracy >= 0.7) rank = 'C';
                 else rank = 'D';
