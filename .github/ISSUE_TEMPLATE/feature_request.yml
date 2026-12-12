@@ -1,0 +1,20 @@
+name: Feature request
+description: Suggest something tosu could do
+type: feature
+labels: ["unlabeled"]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would you like to see?
+      description: Describe the feature or change.
+    validations:
+      required: true
+
+  - type: textarea
+    id: why
+    attributes:
+      label: Why?
+      description: What problem does it solve, or what does it improve?
+    validations:
+      required: true

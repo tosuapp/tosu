@@ -12,5 +12,11 @@
 	"importOrderSeparation": true,
 	"importOrderSortSpecifiers": true,
 	"importOrder": ["^@/(.*)$", "^[./]"],
-	"importOrderParserPlugins": ["typescript", "decorators-legacy"]
+	"importOrderParserPlugins": ["typescript", "decorators-legacy"],
+	"overrides": [
+		{
+			"files": ["*.{json,jsonc,yml,yaml,md}"],
+			"options": { "tabWidth": 2 }
+		}
+	]
 }
