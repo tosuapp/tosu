@@ -1290,9 +1290,9 @@ export class StableMemory extends AbstractMemory<OsuPatternData> {
         }
 
         const statistics = fromLegacyHitResults(mode, {
-            geki: 0,
+            geki: this.process.readShort(entry + 0x8e),
             '300': this.process.readShort(entry + 0x8a),
-            katu: 0,
+            katu: this.process.readShort(entry + 0x90),
             '100': this.process.readShort(entry + 0x88),
             '50': this.process.readShort(entry + 0x8c),
             '0': this.process.readShort(entry + 0x92)
