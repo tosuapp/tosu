@@ -5,6 +5,8 @@ import { WebSocket, WebSocketServer } from 'ws';
 
 import { getUniqueID } from './hashing';
 
+const STALL_TIMEOUT_MS = 30_000;
+
 type Filter = string | { field: string; keys: Filter[] };
 
 export interface ModifiedWebsocket extends WebSocket {
@@ -13,11 +15,42 @@ export interface ModifiedWebsocket extends WebSocket {
     query: Record<string, string>;
 
     filters: Filter[];
+    stallTimeout?: NodeJS.Timeout;
 
     hostAddress: string;
     localAddress: string;
     originAddress: string;
     remoteAddress: string;
+}
+
+function canSendSnapshot(client: ModifiedWebsocket) {
+    if (client.readyState !== WebSocket.OPEN) return false;
+
+    // Skip stale snapshots while the previous write is pending.
+    if (client.bufferedAmount > 0) {
+        if (client.stallTimeout) return false;
+
+        wLogger.debug(
+            `Dropping frames for slow WebSocket client: %${client.id}%`
+        );
+        client.stallTimeout = setTimeout(() => {
+            client.stallTimeout = undefined;
+            if (
+                client.readyState === WebSocket.OPEN &&
+                client.bufferedAmount > 0
+            ) {
+                client.terminate();
+            }
+        }, STALL_TIMEOUT_MS);
+        return false;
+    }
+
+    if (client.stallTimeout) {
+        clearTimeout(client.stallTimeout);
+        client.stallTimeout = undefined;
+    }
+
+    return true;
 }
 
 type StateFunctionKey<T> = {
@@ -92,6 +125,7 @@ export class Websocket {
             wLogger.debug(`WebSocket client connected: %${ws.id}%`);
 
             ws.on('close', (reason, description) => {
+                clearTimeout(ws.stallTimeout);
                 this.clients.delete(ws.id);
 
                 wLogger.debug(
@@ -178,6 +212,8 @@ export class Websocket {
                 );
 
                 this.clients.forEach((client) => {
+                    if (!canSendSnapshot(client)) return;
+
                     if (
                         Array.isArray(client.filters) &&
                         client.filters.length > 0
