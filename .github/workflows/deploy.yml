@@ -35,7 +35,7 @@ jobs:
       )
     strategy:
       matrix:
-        os: [ windows-latest, ubuntu-latest ]
+        os: [ windows-latest, ubuntu-24.04 ]
 
     runs-on: ${{ matrix.os }}
 
@@ -70,7 +70,7 @@ jobs:
         run: pnpm build:win
 
       - name: 📦 - Build (linux)
-        if: ${{ matrix.os == 'ubuntu-latest' }}
+        if: ${{ matrix.os == 'ubuntu-24.04' }}
         run: pnpm build:linux
 
       - name: 📦 - Build ingame-overlay (windows)
@@ -90,7 +90,7 @@ jobs:
           name: "tosu-windows-${{ steps.set-pr-sha.outputs.SHORT_PR_SHA || github.ref_name }}",
           path: packages/tosu/dist/tosu.exe
         }
-      
+
       - name: 🚀 - Upload overlay artifacts for windows
         if: ${{ matrix.os == 'windows-latest' }}
         uses: actions/upload-artifact@v7
@@ -100,7 +100,7 @@ jobs:
         }
 
       - name: 🚀 - Upload artifacts for linux
-        if: ${{ matrix.os == 'ubuntu-latest' }}
+        if: ${{ matrix.os == 'ubuntu-24.04' }}
         uses: actions/upload-artifact@v7
         with: {
           name: "tosu-linux-${{ steps.set-pr-sha.outputs.SHORT_PR_SHA || github.ref_name }}",
