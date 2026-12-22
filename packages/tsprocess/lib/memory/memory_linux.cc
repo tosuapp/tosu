@@ -1,13 +1,18 @@
 #ifdef __unix__
 #include <dirent.h>
+#include <fcntl.h>
 #include <sys/stat.h>
 #include <sys/uio.h>
 #include <unistd.h>
 #include <algorithm>
+#include <cctype>
+#include <cerrno>
+#include <charconv>
 #include <cstdint>
+#include <cstdio>
+#include <cstdlib>
 #include <cstring>
-#include <fstream>
-#include <string_view>
+#include <string>
 #include <vector>
 #include "../logger.h"
 #include "memory.h"
@@ -15,12 +20,32 @@
 namespace {
 
 std::string read_file(const std::string &path) {
-  std::ifstream file(path, std::ios::binary);
-  if (file.good()) {
-    std::string content((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
+  std::string content;
+
+  const int fd = open(path.c_str(), O_RDONLY | O_CLOEXEC);
+  if (fd == -1) {
     return content;
   }
-  return "";
+
+  char buffer[4096];
+  for (;;) {
+    const ssize_t bytes_read = ::read(fd, buffer, sizeof(buffer));
+    if (bytes_read > 0) {
+      content.append(buffer, static_cast<size_t>(bytes_read));
+      continue;
+    }
+    if (bytes_read == 0) {
+      break;
+    }
+    if (errno == EINTR) {
+      continue;
+    }
+    content.clear();
+    break;
+  }
+
+  close(fd);
+  return content;
 }
 
 }  // namespace
@@ -33,18 +58,33 @@ std::vector<uint32_t> memory::find_processes(const std::vector<std::string> &pro
     while ((entry = readdir(dir)) != nullptr) {
       if (entry->d_type == DT_DIR) {
         std::string pid_str(entry->d_name);
-        if (std::all_of(pid_str.begin(), pid_str.end(), isdigit)) {
-          const auto pid = std::stoi(pid_str);
-          const auto cmdline_path = "/proc/" + pid_str + "/comm";
-          const auto cmdline = read_file(cmdline_path);
-          if (cmdline.empty()) {
-            continue;
+        bool is_pid = !pid_str.empty();
+        for (const unsigned char c : pid_str) {
+          if (!std::isdigit(c)) {
+            is_pid = false;
+            break;
           }
-          // Check if the process name matches any in the provided list
-          for (const auto &process_name : process_names) {
-            if (cmdline.find(process_name) != std::string::npos) {
-              process_ids.push_back(pid);
-            }
+        }
+        if (!is_pid) {
+          continue;
+        }
+
+        uint32_t pid = 0;
+        const auto [ptr, ec] = std::from_chars(pid_str.data(), pid_str.data() + pid_str.size(), pid);
+        if (ec != std::errc()) {
+          continue;
+        }
+
+        const auto cmdline_path = "/proc/" + pid_str + "/comm";
+        const auto cmdline = read_file(cmdline_path);
+        if (cmdline.empty()) {
+          continue;
+        }
+        // Check if the process name matches any in the provided list
+        for (const auto &process_name : process_names) {
+          if (cmdline.find(process_name) != std::string::npos) {
+            process_ids.push_back(pid);
+            break;
           }
         }
       }
@@ -87,22 +127,34 @@ uint64_t memory::get_process_start_time(void *process) {
 bool memory::is_process_64bit(uint32_t id) {
   const auto exe_path = "/proc/" + std::to_string(id) + "/exe";
 
-  std::ifstream file(exe_path, std::ios::binary);
-  if (!file.is_open()) {
+  const int fd = open(exe_path.c_str(), O_RDONLY | O_CLOEXEC);
+  if (fd == -1) {
     return false;
   }
 
-  unsigned char magic[4];
-  file.read(reinterpret_cast<char *>(magic), sizeof(magic));
+  unsigned char header[5] = {};
+  size_t total = 0;
+  while (total < sizeof(header)) {
+    const ssize_t bytes_read = ::read(fd, header + total, sizeof(header) - total);
+    if (bytes_read > 0) {
+      total += static_cast<size_t>(bytes_read);
+      continue;
+    }
+    if (bytes_read < 0 && errno == EINTR) {
+      continue;
+    }
+    break;
+  }
+  close(fd);
 
-  if (magic[0] != 0x7F || magic[1] != 'E' || magic[2] != 'L' || magic[3] != 'F') {
+  if (total < sizeof(header)) {
+    return false;
+  }
+  if (header[0] != 0x7F || header[1] != 'E' || header[2] != 'L' || header[3] != 'F') {
     return false;
   }
 
-  unsigned char elf_class;
-  file.read(reinterpret_cast<char *>(&elf_class), sizeof(elf_class));
-
-  return elf_class == 2;
+  return header[4] == 2;
 }
 
 std::string memory::get_process_path(void *process) {
@@ -171,29 +223,50 @@ std::vector<MemoryRegion> memory::query_regions(void *process) {
 
   const auto pid = reinterpret_cast<uintptr_t>(process);
   const auto maps_path = "/proc/" + std::to_string(pid) + "/maps";
-  std::ifstream maps_file(maps_path);
-  if (!maps_file.is_open()) {
+  FILE *maps_file = std::fopen(maps_path.c_str(), "r");
+  if (!maps_file) {
     return regions;
   }
 
-  std::string line;
-  while (std::getline(maps_file, line)) {
-    MemoryRegion region;
+  char *line = nullptr;
+  size_t line_cap = 0;
+  ssize_t line_len = 0;
+  while ((line_len = getline(&line, &line_cap, maps_file)) != -1) {
+    const char *line_end = line + line_len;
+    const char *space = static_cast<const char *>(std::memchr(line, ' ', static_cast<size_t>(line_len)));
+    if (!space) {
+      continue;
+    }
 
-    const auto first_space_pos = line.find(' ');
-    const auto address_range = line.substr(0, first_space_pos);
+    const char *dash = static_cast<const char *>(std::memchr(line, '-', static_cast<size_t>(space - line)));
+    if (!dash) {
+      continue;
+    }
 
-    const auto dash_pos = address_range.find('-');
-    region.address = std::stoull(address_range.substr(0, dash_pos), nullptr, 16);
-    const auto end_address = std::stoull(address_range.substr(dash_pos + 1), nullptr, 16);
-    region.size = end_address - region.address;
-    const auto protections = line.substr(first_space_pos + 1, 5);
+    uintptr_t start_address = 0;
+    const auto [start_ptr, start_ec] = std::from_chars(line, dash, start_address, 16);
+    if (start_ec != std::errc() || start_ptr != dash) {
+      continue;
+    }
+
+    uintptr_t end_address = 0;
+    const auto [end_ptr, end_ec] = std::from_chars(dash + 1, space, end_address, 16);
+    if (end_ec != std::errc() || end_ptr != space || end_address <= start_address) {
+      continue;
+    }
+
+    const char *protections = space + 1;
+    if (protections + 2 > line_end) {
+      continue;
+    }
 
     if (protections[0] == 'r' && protections[1] == 'w') {
-      regions.push_back(region);
+      regions.push_back(MemoryRegion{start_address, static_cast<size_t>(end_address - start_address)});
     }
   }
 
+  std::free(line);
+  std::fclose(maps_file);
   return regions;
 }
 
