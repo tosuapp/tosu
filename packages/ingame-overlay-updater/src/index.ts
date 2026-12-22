@@ -17,6 +17,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { mkdir, rm } from 'node:fs/promises';
 import path from 'node:path';
 import { Readable } from 'node:stream';
+import { Process } from 'tsprocess';
 
 const platform = platformResolver(process.platform);
 
@@ -136,6 +137,29 @@ export async function runOverlay(): Promise<ChildProcess | Error> {
             // redirect overlay error backtraces to debug error log
             wLogger.error('Overlay Error:', data.trim());
         });
+
+        if (process.platform === 'win32' && child.pid) {
+            const pid = child.pid;
+
+            const optOutOverlayTree = () => {
+                try {
+                    Process.disablePowerThrottlingForProcessTree(pid);
+                } catch (error) {
+                    wLogger.debug(
+                        'Failed to opt out overlay process tree of power throttling:',
+                        error
+                    );
+                }
+            };
+
+            optOutOverlayTree();
+            const interval = setInterval(optOutOverlayTree, 1000);
+            interval.unref();
+
+            const stopOptOut = () => clearInterval(interval);
+            child.once('exit', stopOptOut);
+            child.once('error', stopOptOut);
+        }
 
         return child;
     } catch (error) {

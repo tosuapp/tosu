@@ -8,13 +8,22 @@ import { registerTosuProtocol } from './protocol';
 
 // prefer discrete gpu on laptop
 app.commandLine.appendSwitch('force_high_performance_gpu');
+
 // run in process gpu, reduce overheads
 app.commandLine.appendSwitch('in-process-gpu');
 app.commandLine.appendSwitch('disable-direct-composition');
-// disable third party storage partitioning, to avoid issues with overlays using isolated storage
+
+// keep the overlay rendering when the window is backgrounded or occluded
+app.commandLine.appendSwitch('disable-renderer-backgrounding');
+app.commandLine.appendSwitch('disable-background-timer-throttling');
+app.commandLine.appendSwitch('disable-backgrounding-occluded-windows');
+
+// disable third party storage partitioning, to avoid issues with overlays
+// using isolated storage, and Windows native occlusion throttling for the
+// offscreen overlay window
 app.commandLine.appendSwitch(
     'disable-features',
-    'ThirdPartyStoragePartitioning'
+    'CalculateNativeWinOcclusion,ThirdPartyStoragePartitioning'
 );
 
 (async () => {
