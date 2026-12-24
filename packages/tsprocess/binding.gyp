@@ -5,11 +5,20 @@
       'sources': [ 'lib/functions.cc', 'lib/memory/memory_linux.cc', 'lib/memory/memory_windows.cc' ],
       'include_dirs': ["<!@(node -p \"require('node-addon-api').include\")"],
       'dependencies': ["<!(node -p \"require('node-addon-api').gyp\")"],
-      "cflags_cc": ["-std=c++20", "-fno-exceptions"],
+      "cflags_cc": ["-std=c++20", "-fexceptions"],
+      "cflags_cc!": ["-fno-exceptions"],
       'msvs_settings': {
-        'VCCLCompilerTool': { 'AdditionalOptions': [ '-std:c++20' ] }
+        'VCCLCompilerTool': {
+          'AdditionalOptions': [ '-std:c++20' ],
+          'ExceptionHandling': 1
+        }
       },
-      "defines": ["NAPI_DISABLE_CPP_EXCEPTIONS"],
+      "conditions": [
+        ['OS=="win"', {
+          "defines": ["_HAS_EXCEPTIONS=1"]
+        }]
+      ],
+      "defines": ["NAPI_CPP_EXCEPTIONS", "NODE_ADDON_API_CPP_EXCEPTIONS_ALL"],
     },
     {
         "target_name": "copy_binary",
