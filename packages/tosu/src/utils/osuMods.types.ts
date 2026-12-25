@@ -113,7 +113,8 @@ export type ModsAcronyms =
     | 'FF'
     | 'SW'
     | 'SR'
-    | 'MF';
+    | 'MF'
+    | 'RF';
 
 export const ModsOrder: {
     [key: string]: number;
@@ -203,8 +204,8 @@ export const ModsCategories = {
             'AC'
         ],
         automationCategory: ['AT', 'CN', 'RX'],
-        conversionCategory: ['DA', 'CL', 'MR'],
-        funCategory: ['WU', 'WD', 'FF', 'MU', 'NS', 'MF'],
+        conversionCategory: ['DA', 'CL', 'MR', 'RF'],
+        funCategory: ['WU', 'WD', 'FF', 'MU', 'NS', 'MF', 'SY'],
         systemCategory: ['TD', 'SV2']
     },
     [Rulesets.mania]: {
@@ -672,6 +673,10 @@ export interface MF {
     acronym: 'MF';
 }
 
+export interface RF {
+    acronym: 'RF';
+}
+
 export type Mod =
     | EZ
     | NF
@@ -732,4 +737,5 @@ export type Mod =
     | SW
     | BM
     | SR
-    | MF;
+    | MF
+    | RF;
