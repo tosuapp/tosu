@@ -106,6 +106,7 @@ export interface Offsets {
         '<LocalConfig>k__BackingField': number;
         rulesetConfigCache: number;
         realm: number;
+        difficultyCache?: number;
     };
     'osu.Game.Screens.Select.SongSelect': {
         '<game>k__BackingField': number;
@@ -141,6 +142,10 @@ export interface Offsets {
     'osu.Game.Screens.Ranking.SoloResultsScreen': {
         '<api>k__BackingField': number;
         SelectedScore: number;
+    };
+    'osu.Game.Screens.RankingV2.SoloResultsScreenV2'?: {
+        '<difficultyCache>k__BackingField': number;
+        score: number;
     };
     'osu.Game.Screens.Edit.Editor': {
         '<realm>k__BackingField': number;
@@ -660,6 +665,31 @@ export class LazerMemory extends AbstractMemory<LazerPatternData> {
                             '<API>k__BackingField'
                         ]
                 ) &&
+            this.process.readIntPtr(
+                address +
+                    this.offsets['osu.Game.Screens.OsuScreen'][
+                        '<logo>k__BackingField'
+                    ]
+            ) ===
+                this.process.readIntPtr(
+                    this.gameBase() + this.offsets['osu.Game.OsuGame'].osuLogo
+                )
+        );
+    }
+
+    // Used when "Use new results screen" is on. Offsets of older versions don't have it.
+    private checkIfResultScreenV2(address: number) {
+        const { difficultyCache } = this.offsets['osu.Game.OsuGameBase'];
+        const resultScreen =
+            this.offsets['osu.Game.Screens.RankingV2.SoloResultsScreenV2'];
+        if (!difficultyCache || !resultScreen) {
+            return false;
+        }
+
+        return (
+            this.process.readIntPtr(
+                address + resultScreen['<difficultyCache>k__BackingField']
+            ) === this.process.readIntPtr(this.gameBase() + difficultyCache) &&
             this.process.readIntPtr(
                 address +
                     this.offsets['osu.Game.Screens.OsuScreen'][
@@ -2090,10 +2120,16 @@ export class LazerMemory extends AbstractMemory<LazerPatternData> {
     }
 
     resultScreen(): IResultScreen {
+        const resultScreenV2 =
+            this.offsets['osu.Game.Screens.RankingV2.SoloResultsScreenV2'];
+        const scoreOffset =
+            resultScreenV2 && this.checkIfResultScreenV2(this.currentScreen)
+                ? resultScreenV2.score
+                : this.offsets['osu.Game.Screens.Ranking.SoloResultsScreen']
+                      .SelectedScore;
+
         const selectedScoreBindable = this.process.readIntPtr(
-            this.currentScreen +
-                this.offsets['osu.Game.Screens.Ranking.SoloResultsScreen']
-                    .SelectedScore
+            this.currentScreen + scoreOffset
         );
 
         const scoreInfo = this.process.readIntPtr(selectedScoreBindable + 0x20);
@@ -3164,7 +3200,9 @@ export class LazerMemory extends AbstractMemory<LazerPatternData> {
     globalPrecise(): IGlobalPrecise {
         let status = 0;
 
-        const isResultScreen = this.checkIfResultScreen(this.currentScreen);
+        const isResultScreen =
+            this.checkIfResultScreen(this.currentScreen) ||
+            this.checkIfResultScreenV2(this.currentScreen);
         const isSongSelect = this.checkIfSongSelect(this.currentScreen);
         const isPlayerLoader = this.checkIfPlayerLoader(this.currentScreen);
         const isEditor = this.checkIfEditor(this.currentScreen);
