@@ -853,7 +853,9 @@ export class StableMemory extends AbstractMemory<OsuPatternData> {
 
             return {
                 isWatchingReplay,
+                // FIXME: detect spectating in stable
                 isSpectating: false,
+                // FIXME: read replay date and score IDs from stable
                 replayPlayedAt: null,
                 replayScoreId: null,
                 replayOnlineScoreId: null,
