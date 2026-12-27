@@ -140,7 +140,9 @@ export const buildResult = (instanceManager: InstanceManager): ApiAnswer => {
             watching: global.isWatchingReplay,
             spectating: global.isSpectating,
             playedAt: global.replayPlayedAt,
-            scoreId: global.replayScoreId
+            scoreId: global.replayScoreId,
+            onlineScoreId: global.replayOnlineScoreId,
+            legacyScoreId: global.replayLegacyScoreId
         },
         session: {
             playTime: global.gameTime,

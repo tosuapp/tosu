@@ -111,6 +111,8 @@ export type IGlobal =
           isSpectating: boolean;
           replayPlayedAt: string | null;
           replayScoreId: number | null;
+          replayOnlineScoreId: number | null;
+          replayLegacyScoreId: number | null;
           isReplayUiHidden: boolean;
           isMultiSpectating: boolean;
 

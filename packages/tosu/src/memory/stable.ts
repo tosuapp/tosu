@@ -856,6 +856,8 @@ export class StableMemory extends AbstractMemory<OsuPatternData> {
                 isSpectating: false,
                 replayPlayedAt: null,
                 replayScoreId: null,
+                replayOnlineScoreId: null,
+                replayLegacyScoreId: null,
                 isReplayUiHidden,
 
                 // lazer logic

@@ -10,6 +10,8 @@ export class Global extends AbstractState {
     isSpectating: boolean = false;
     replayPlayedAt: string | null = null;
     replayScoreId: number | null = null;
+    replayOnlineScoreId: number | null = null;
+    replayLegacyScoreId: number | null = null;
     isReplayUiHidden: boolean = false;
     isMultiSpectating: boolean = false;
     showInterface: boolean = false;
@@ -62,6 +64,8 @@ export class Global extends AbstractState {
             this.isSpectating = result.isSpectating;
             this.replayPlayedAt = result.replayPlayedAt;
             this.replayScoreId = result.replayScoreId;
+            this.replayOnlineScoreId = result.replayOnlineScoreId;
+            this.replayLegacyScoreId = result.replayLegacyScoreId;
             this.isReplayUiHidden = result.isReplayUiHidden;
             this.isMultiSpectating = result.isMultiSpectating;
 

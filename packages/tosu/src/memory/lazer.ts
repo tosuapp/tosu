@@ -1241,8 +1241,15 @@ export class LazerMemory extends AbstractMemory<LazerPatternData> {
     private replayMetadata(): {
         playedAt: string | null;
         scoreId: number | null;
+        onlineScoreId: number | null;
+        legacyScoreId: number | null;
     } {
-        const emptyMetadata = { playedAt: null, scoreId: null };
+        const emptyMetadata = {
+            playedAt: null,
+            scoreId: null,
+            onlineScoreId: null,
+            legacyScoreId: null
+        };
         if (!this.watchingReplay) return emptyMetadata;
 
         const player = this.player();
@@ -1279,18 +1286,25 @@ export class LazerMemory extends AbstractMemory<LazerPatternData> {
                 ? null
                 : playedAtDate.toISOString();
 
-        const scoreId = Math.max(
-            this.process.readLong(
-                scoreInfo + scoreInfoOffsets['<OnlineID>k__BackingField']
-            ),
-            this.process.readLong(
-                scoreInfo + scoreInfoOffsets['<LegacyOnlineID>k__BackingField']
-            )
+        const onlineScoreId = this.process.readLong(
+            scoreInfo + scoreInfoOffsets['<OnlineID>k__BackingField']
         );
+        const legacyScoreId = this.process.readLong(
+            scoreInfo + scoreInfoOffsets['<LegacyOnlineID>k__BackingField']
+        );
+        const scoreId = Math.max(onlineScoreId, legacyScoreId);
 
         return {
             playedAt,
-            scoreId: Number.isFinite(scoreId) && scoreId > 0 ? scoreId : null
+            scoreId: Number.isFinite(scoreId) && scoreId > 0 ? scoreId : null,
+            onlineScoreId:
+                Number.isFinite(onlineScoreId) && onlineScoreId > 0
+                    ? onlineScoreId
+                    : null,
+            legacyScoreId:
+                Number.isFinite(legacyScoreId) && legacyScoreId > 0
+                    ? legacyScoreId
+                    : null
         };
     }
 
@@ -3251,6 +3265,8 @@ export class LazerMemory extends AbstractMemory<LazerPatternData> {
             isSpectating: this.spectating,
             replayPlayedAt: replayMetadata.playedAt,
             replayScoreId: replayMetadata.scoreId,
+            replayOnlineScoreId: replayMetadata.onlineScoreId,
+            replayLegacyScoreId: replayMetadata.legacyScoreId,
             isReplayUiHidden: !this.ReplaySettingsOverlay,
             showInterface: this.showInterface,
             chatStatus,

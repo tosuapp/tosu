@@ -50,6 +50,8 @@ export interface Replay {
     spectating: boolean;
     playedAt: string | null;
     scoreId: number | null;
+    onlineScoreId: number | null;
+    legacyScoreId: number | null;
 }
 
 export interface Settings {
