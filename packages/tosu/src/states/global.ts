@@ -8,6 +8,8 @@ import type { CalculateMods } from '@/utils/osuMods.types';
 export class Global extends AbstractState {
     isWatchingReplay: boolean = false;
     isSpectating: boolean = false;
+    replayPlayedAt: string | null = null;
+    replayScoreId: number | null = null;
     isReplayUiHidden: boolean = false;
     isMultiSpectating: boolean = false;
     showInterface: boolean = false;
@@ -58,6 +60,8 @@ export class Global extends AbstractState {
 
             this.isWatchingReplay = result.isWatchingReplay;
             this.isSpectating = result.isSpectating;
+            this.replayPlayedAt = result.replayPlayedAt;
+            this.replayScoreId = result.replayScoreId;
             this.isReplayUiHidden = result.isReplayUiHidden;
             this.isMultiSpectating = result.isMultiSpectating;
 

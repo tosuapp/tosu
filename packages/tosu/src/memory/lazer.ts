@@ -1238,6 +1238,62 @@ export class LazerMemory extends AbstractMemory<LazerPatternData> {
         return this.process.readIntPtr(currentScore + 0x8);
     }
 
+    private replayMetadata(): {
+        playedAt: string | null;
+        scoreId: number | null;
+    } {
+        const emptyMetadata = { playedAt: null, scoreId: null };
+        if (!this.watchingReplay) return emptyMetadata;
+
+        const player = this.player();
+        if (!player) return emptyMetadata;
+
+        const drawableRuleset = this.process.readIntPtr(
+            player +
+                this.offsets['osu.Game.Screens.Play.Player'][
+                    '<DrawableRuleset>k__BackingField'
+                ]
+        );
+        if (!drawableRuleset) return emptyMetadata;
+
+        const replayScore = this.process.readIntPtr(
+            drawableRuleset +
+                this.offsets['osu.Game.Rulesets.UI.DrawableRuleset'][
+                    '<ReplayScore>k__BackingField'
+                ]
+        );
+        if (!replayScore) return emptyMetadata;
+
+        const scoreInfo = this.process.readIntPtr(replayScore + 0x8);
+        if (!scoreInfo) return emptyMetadata;
+
+        const scoreInfoOffsets = this.offsets['osu.Game.Scoring.ScoreInfo'];
+        const scoreDate = scoreInfo + scoreInfoOffsets['<Date>k__BackingField'];
+        const playedAtDate = netDateBinaryToDate(
+            this.process.readInt(scoreDate + 0x8 + 0x4),
+            this.process.readInt(scoreDate + 0x8)
+        );
+        const playedAt =
+            Number.isNaN(playedAtDate.getTime()) ||
+            playedAtDate.getUTCFullYear() === 1
+                ? null
+                : playedAtDate.toISOString();
+
+        const scoreId = Math.max(
+            this.process.readLong(
+                scoreInfo + scoreInfoOffsets['<OnlineID>k__BackingField']
+            ),
+            this.process.readLong(
+                scoreInfo + scoreInfoOffsets['<LegacyOnlineID>k__BackingField']
+            )
+        );
+
+        return {
+            playedAt,
+            scoreId: Number.isFinite(scoreId) && scoreId > 0 ? scoreId : null
+        };
+    }
+
     private readArray(array: number): number[] {
         const size = this.process.readInt(array + 0x8);
 
@@ -3188,10 +3244,13 @@ export class LazerMemory extends AbstractMemory<LazerPatternData> {
         );
 
         const chatStatus = this.process.readInt(stateBindable + 0x40);
+        const replayMetadata = this.replayMetadata();
 
         return {
             isWatchingReplay: this.watchingReplay,
             isSpectating: this.spectating,
+            replayPlayedAt: replayMetadata.playedAt,
+            replayScoreId: replayMetadata.scoreId,
             isReplayUiHidden: !this.ReplaySettingsOverlay,
             showInterface: this.showInterface,
             chatStatus,

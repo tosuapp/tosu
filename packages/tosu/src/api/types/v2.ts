@@ -48,6 +48,8 @@ export interface Session {
 export interface Replay {
     watching: boolean;
     spectating: boolean;
+    playedAt: string | null;
+    scoreId: number | null;
 }
 
 export interface Settings {
