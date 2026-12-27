@@ -756,7 +756,12 @@ export class LazerMemory extends AbstractMemory<LazerPatternData> {
 
     private checkIfSpectator(address: number) {
         return (
-            this.process.readIntPtr(address + 0x3f0) ===
+            this.process.readIntPtr(
+                address +
+                    this.offsets['osu.Game.Screens.Play.Player'][
+                        '<api>k__BackingField'
+                    ]
+            ) ===
                 this.process.readIntPtr(
                     this.gameBase() +
                         this.offsets['osu.Game.OsuGameBase'][
@@ -3221,13 +3226,8 @@ export class LazerMemory extends AbstractMemory<LazerPatternData> {
                 ? this.checkIfWatchingReplay(this.currentScreen)
                 : false;
 
-            if (isReplay && isSpectator) {
-                this.watchingReplay = false;
-                this.spectating = true;
-            } else if (isReplay) {
-                this.watchingReplay = true;
-                this.spectating = false;
-            }
+            this.spectating = isSpectator;
+            this.watchingReplay = isReplay && !isSpectator;
 
             status = GameState.play;
         } else if (isSongSelect) {
