@@ -45,6 +45,16 @@ struct FileCloser {
 
 using UniqueFile = std::unique_ptr<FILE, FileCloser>;
 
+struct DirCloser {
+  void operator()(DIR *dir) const noexcept {
+    if (dir) {
+      ::closedir(dir);
+    }
+  }
+};
+
+using UniqueDir = std::unique_ptr<DIR, DirCloser>;
+
 struct ScopedLineBuffer {
   ScopedLineBuffer() = default;
 
@@ -91,13 +101,13 @@ std::string read_file(const std::string &path) {
 
 std::vector<uint32_t> memory::find_processes(const std::vector<std::string> &process_names) {
   std::vector<uint32_t> process_ids;
-  const auto dir = opendir("/proc");
+  const UniqueDir dir(::opendir("/proc"));
   if (dir) {
     std::string comm_path;
     comm_path.reserve(32);
 
     dirent *entry;
-    while ((entry = readdir(dir)) != nullptr) {
+    while ((entry = ::readdir(dir.get())) != nullptr) {
       if (entry->d_type != DT_DIR) {
         continue;
       }
@@ -124,7 +134,6 @@ std::vector<uint32_t> memory::find_processes(const std::vector<std::string> &pro
         }
       }
     }
-    closedir(dir);
   }
   return process_ids;
 }
