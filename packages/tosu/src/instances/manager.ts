@@ -8,7 +8,10 @@ import {
     platformResolver,
     wLogger
 } from '@tosu/common';
-import { runOverlay } from '@tosu/ingame-overlay-updater';
+import {
+    optOutOverlayProcessTree,
+    runOverlay
+} from '@tosu/ingame-overlay-updater';
 import { ChildProcess } from 'node:child_process';
 import { setTimeout } from 'node:timers/promises';
 import { Process } from 'tsprocess';
@@ -150,6 +153,9 @@ export class InstanceManager {
                         cmd: 'add',
                         pid: processId
                     });
+                    if (this.overlayProcess.pid) {
+                        optOutOverlayProcessTree(this.overlayProcess.pid);
+                    }
                 }
             }
         } catch (exc) {
@@ -249,6 +255,9 @@ export class InstanceManager {
                     cmd: 'add',
                     pid: Number(pid)
                 });
+            }
+            if (child.pid) {
+                optOutOverlayProcessTree(child.pid);
             }
         } catch (exc) {
             wLogger.error('Overlay startup failed:', (exc as any).message);

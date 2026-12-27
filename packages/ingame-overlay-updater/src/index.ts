@@ -21,6 +21,67 @@ import { Process } from 'tsprocess';
 
 const platform = platformResolver(process.platform);
 
+const OPT_OUT_RETRY_DELAYS_MS = [100, 250, 500, 1000] as const;
+const optOutTimers = new Map<number, Set<ReturnType<typeof setTimeout>>>();
+
+export function stopOptOutOverlayProcessTree(pid: number): void {
+    const timers = optOutTimers.get(pid);
+    if (!timers) {
+        return;
+    }
+
+    for (const timer of timers) {
+        clearTimeout(timer);
+    }
+    optOutTimers.delete(pid);
+}
+
+export function optOutOverlayProcessTree(pid: number): void {
+    if (process.platform !== 'win32' || !pid) {
+        return;
+    }
+
+    stopOptOutOverlayProcessTree(pid);
+
+    let warned = false;
+    const timers = new Set<ReturnType<typeof setTimeout>>();
+    optOutTimers.set(pid, timers);
+
+    const apply = () => {
+        try {
+            const disabled = Process.disablePowerThrottlingForProcessTree(pid);
+            if (disabled === 0 && !warned) {
+                warned = true;
+                wLogger.warn(
+                    `Failed to opt out overlay process tree (${pid}) of Windows power throttling`
+                );
+            }
+        } catch (error) {
+            if (!warned) {
+                warned = true;
+                wLogger.warn(
+                    'Failed to opt out overlay process tree of power throttling:',
+                    error
+                );
+            }
+        }
+    };
+
+    apply();
+
+    for (const delay of OPT_OUT_RETRY_DELAYS_MS) {
+        const timer = setTimeout(() => {
+            timers.delete(timer);
+            if (optOutTimers.get(pid) === timers && timers.size === 0) {
+                optOutTimers.delete(pid);
+            }
+            apply();
+        }, delay);
+        timer.unref();
+        timers.add(timer);
+    }
+}
+
 export async function runOverlay(): Promise<ChildProcess | Error> {
     try {
         if (process.platform !== 'win32') {
@@ -140,23 +201,9 @@ export async function runOverlay(): Promise<ChildProcess | Error> {
 
         if (process.platform === 'win32' && child.pid) {
             const pid = child.pid;
+            const stopOptOut = () => stopOptOutOverlayProcessTree(pid);
 
-            const optOutOverlayTree = () => {
-                try {
-                    Process.disablePowerThrottlingForProcessTree(pid);
-                } catch (error) {
-                    wLogger.debug(
-                        'Failed to opt out overlay process tree of power throttling:',
-                        error
-                    );
-                }
-            };
-
-            optOutOverlayTree();
-            const interval = setInterval(optOutOverlayTree, 1000);
-            interval.unref();
-
-            const stopOptOut = () => clearInterval(interval);
+            optOutOverlayProcessTree(pid);
             child.once('exit', stopOptOut);
             child.once('error', stopOptOut);
         }
