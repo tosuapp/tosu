@@ -108,6 +108,7 @@ export type IHitErrors = { index: number; array: number[] } | string | Error;
 export type IGlobal =
     | {
           isWatchingReplay: boolean;
+          isSpectating: boolean;
           isReplayUiHidden: boolean;
           isMultiSpectating: boolean;
 

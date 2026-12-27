@@ -3186,6 +3186,7 @@ export class LazerMemory extends AbstractMemory<LazerPatternData> {
 
         return {
             isWatchingReplay: this.watchingReplay,
+            isSpectating: this.spectating,
             isReplayUiHidden: !this.ReplaySettingsOverlay,
             showInterface: this.showInterface,
             chatStatus,
@@ -3211,6 +3212,9 @@ export class LazerMemory extends AbstractMemory<LazerPatternData> {
 
         const isPlayer = this.player() !== 0;
         const isPlaying = isPlayer || isPlayerLoader;
+        this.watchingReplay = false;
+        this.spectating = false;
+
         if (isPlaying) {
             const isSpectator = this.checkIfSpectator(this.currentScreen);
             const isReplay = isPlayer

@@ -853,6 +853,7 @@ export class StableMemory extends AbstractMemory<OsuPatternData> {
 
             return {
                 isWatchingReplay,
+                isSpectating: false,
                 isReplayUiHidden,
 
                 // lazer logic

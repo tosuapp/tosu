@@ -136,6 +136,10 @@ export const buildResult = (instanceManager: InstanceManager): ApiAnswer => {
             number: global.status,
             name: GameState[global.status] || ''
         },
+        replay: {
+            watching: global.isWatchingReplay,
+            spectating: global.isSpectating
+        },
         session: {
             playTime: global.gameTime,
             playCount: 0 // need counting

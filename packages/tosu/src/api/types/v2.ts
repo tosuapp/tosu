@@ -11,6 +11,7 @@ export interface TosuAPi {
     client: string;
     server: string;
     state: NumberName;
+    replay: Replay;
     session: Session;
     settings: Settings;
     profile: Profile;
@@ -42,6 +43,11 @@ export interface BeatmapTime {
 export interface Session {
     playTime: number;
     playCount: number;
+}
+
+export interface Replay {
+    watching: boolean;
+    spectating: boolean;
 }
 
 export interface Settings {
