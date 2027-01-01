@@ -129,5 +129,5 @@ Free code signing on Windows is provided by [SignPath.io](https://signpath.io/),
 
 ## License
 
-Copyright © 2023-2026 [Mikhail Babynichev](https://github.com/KotRikD).<br>
+Copyright © 2023-2027 [Mikhail Babynichev](https://github.com/KotRikD).<br>
 This project is [LGPL-3.0](https://github.com/tosuapp/tosu/blob/master/LICENSE) licensed.
