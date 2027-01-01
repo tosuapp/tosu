@@ -1078,7 +1078,7 @@ async function downloadCounter(element, id, update) {
   url.searchParams.append('name', `${name} by ${author}`);
   if (update == true) url.searchParams.append('update', 'true');
 
-  const download = await fetch(url);
+  const download = await fetch(url, { method: 'POST' });
   const json = await download.json();
 
   if (json.error != null) {
@@ -1204,7 +1204,7 @@ async function deleteCounter(element) {
   if (isDelete != true) return;
 
 
-  const download = await fetch(`/api/counters/delete/${folderName}`);
+  const download = await fetch(`/api/counters/delete/${folderName}`, { method: 'POST' });
   const json = await download.json();
 
   if (json.error != null) {
@@ -1252,7 +1252,7 @@ async function deleteCounter(element) {
 async function openCounter(element) {
   const folderName = decodeURI(element.attributes.n?.value || '');
 
-  const download = await fetch(`/api/counters/open/${folderName}`);
+  const download = await fetch(`/api/counters/open/${folderName}`, { method: 'POST' });
   const json = await download.json();
 
 
@@ -1497,7 +1497,7 @@ async function startUpdate(element) {
   element.classList.add('loadong');
 
   try {
-    const request = await fetch(`/api/runUpdates`, { method: "GET" });
+    const request = await fetch(`/api/runUpdates`, { method: "POST" });
     const json = await request.json();
 
     if (json.error != null) {

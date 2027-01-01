@@ -14,14 +14,20 @@ protocol.registerSchemesAsPrivileged([
     }
 ]);
 
+const TOSU_HOST = 'localhost:24050';
+const TOSU_ORIGIN = `http://${TOSU_HOST}`;
+const TOSU_WS_URL_PATTERN = `ws://${TOSU_HOST}/*`;
+
 export function registerTosuProtocol() {
     // Fix tosu referer filtering
     session.defaultSession.webRequest.onBeforeSendHeaders(
         {
-            urls: ['ws://localhost:24050/*', 'http://localhost:24050/*']
+            urls: [TOSU_WS_URL_PATTERN, `${TOSU_ORIGIN}/*`]
         },
         (details, callback) => {
-            details.requestHeaders.Referer = 'http://localhost:24050';
+            details.requestHeaders.Referer = TOSU_ORIGIN;
+            details.requestHeaders.Origin = TOSU_ORIGIN;
+            details.requestHeaders['Sec-Fetch-Site'] = 'same-origin';
             callback({ requestHeaders: details.requestHeaders });
         }
     );
@@ -37,10 +43,7 @@ export function registerTosuProtocol() {
         return new Response('', {
             status: 308,
             headers: {
-                Location: req.url.replace(
-                    'tosu://server',
-                    'http://localhost:24050'
-                )
+                Location: req.url.replace('tosu://server', TOSU_ORIGIN)
             }
         });
     });

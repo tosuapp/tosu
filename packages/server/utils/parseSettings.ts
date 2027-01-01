@@ -1,5 +1,6 @@
 import {
     JsonSafeParse,
+    getConfigPath,
     getSettingsPath,
     getStaticPath,
     wLogger
@@ -12,6 +13,7 @@ import type {
     ISettingsCompact,
     bodyPayload
 } from './counters.types';
+import { resolvePathInside } from './paths';
 
 export function parseCounterSettings(
     folderName: string,
@@ -20,15 +22,34 @@ export function parseCounterSettings(
 ) {
     const ingameOverlay = folderName === '__ingame__';
     const staticPath = getStaticPath();
-    const settingsPath = path.join(
-        staticPath,
-        decodeURI(folderName),
-        'settings.json'
-    );
-    const settingsValuesPath = getSettingsPath(decodeURI(folderName));
+
+    let counterDir: string | null = staticPath;
+    let settingsValuesPath: string | null = null;
+    if (ingameOverlay) {
+        settingsValuesPath = getSettingsPath(folderName);
+    } else {
+        counterDir = resolvePathInside(staticPath, folderName);
+        if (!counterDir) {
+            return new Error('Invalid folder name');
+        }
+
+        const settingsFolderPath = path.join(getConfigPath(), 'settings');
+        if (!fs.existsSync(settingsFolderPath)) {
+            fs.mkdirSync(settingsFolderPath, { recursive: true });
+        }
+
+        settingsValuesPath = resolvePathInside(
+            settingsFolderPath,
+            `${folderName}.values.json`
+        );
+        if (!settingsValuesPath) {
+            return new Error('Invalid folder name');
+        }
+    }
+
+    const settingsPath = path.join(counterDir, 'settings.json');
     const legacySettingsValuesPath = path.join(
-        staticPath,
-        decodeURI(folderName),
+        counterDir,
         'settings.values.json'
     );
 
