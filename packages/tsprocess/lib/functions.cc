@@ -1,7 +1,9 @@
 #include <napi.h>
+#include <algorithm>
 #include <atomic>
 #include <exception>
 #include <format>
+#include <memory>
 #include <string>
 #include <thread>
 #include <vector>
@@ -10,6 +12,7 @@
 
 #if defined(WIN32) || defined(_WIN32)
 #include <Windows.h>
+#include <TlHelp32.h>
 #endif
 
 namespace {
@@ -21,6 +24,42 @@ intptr_t get_intptr_value(Napi::Value address_value, Napi::Value bitness_value) 
   return bitness == 64 ? static_cast<intptr_t>(address_number.Int64Value())
                        : static_cast<intptr_t>(address_number.Uint32Value());
 }
+
+#if defined(WIN32) || defined(_WIN32)
+struct HandleCloser {
+  void operator()(void *handle) const noexcept {
+    if (handle && handle != INVALID_HANDLE_VALUE) {
+      CloseHandle(handle);
+    }
+  }
+};
+
+using UniqueHandle = std::unique_ptr<void, HandleCloser>;
+
+// Opts a process out of Windows power throttling (EcoQoS).
+bool set_power_throttling_opt_out(HANDLE process) {
+  PROCESS_POWER_THROTTLING_STATE state{};
+  state.Version = PROCESS_POWER_THROTTLING_CURRENT_VERSION;
+  state.ControlMask = PROCESS_POWER_THROTTLING_EXECUTION_SPEED | PROCESS_POWER_THROTTLING_IGNORE_TIMER_RESOLUTION;
+  state.StateMask = 0;
+
+  if (SetProcessInformation(process, ProcessPowerThrottling, &state, sizeof(state))) {
+    return true;
+  }
+
+  state.ControlMask = PROCESS_POWER_THROTTLING_EXECUTION_SPEED;
+  return SetProcessInformation(process, ProcessPowerThrottling, &state, sizeof(state)) != 0;
+}
+
+uint64_t get_process_creation_time(HANDLE process) {
+  FILETIME creation{}, exit{}, kernel{}, user{};
+  if (!GetProcessTimes(process, &creation, &exit, &kernel, &user)) {
+    return 0;
+  }
+
+  return (static_cast<uint64_t>(creation.dwHighDateTime) << 32) | creation.dwLowDateTime;
+}
+#endif
 
 }  // namespace
 
@@ -517,17 +556,9 @@ Napi::Value disable_power_throttling(const Napi::CallbackInfo &args) {
     return env.Null();
   }
 #if defined(WIN32) || defined(_WIN32)
-  if (!SetPriorityClass(GetCurrentProcess(), HIGH_PRIORITY_CLASS)) {
-    return Napi::Number::From(env, 0);
-  }
+  SetPriorityClass(GetCurrentProcess(), HIGH_PRIORITY_CLASS);
 
-  PROCESS_POWER_THROTTLING_STATE state;
-  RtlZeroMemory(&state, sizeof(state));
-  state.Version = PROCESS_POWER_THROTTLING_CURRENT_VERSION;
-  state.ControlMask = PROCESS_POWER_THROTTLING_IGNORE_TIMER_RESOLUTION;
-  state.StateMask = 0;
-
-  SetProcessInformation(GetCurrentProcess(), ProcessPowerThrottling, &state, sizeof(PROCESS_POWER_THROTTLING_STATE));
+  const bool throttling_disabled = set_power_throttling_opt_out(GetCurrentProcess());
 
   using NtQueryTimerResolution_t =
     NTSTATUS(WINAPI *)(PULONG MinimumResolution, PULONG MaximumResolution, PULONG CurrentResolution);
@@ -535,29 +566,119 @@ Napi::Value disable_power_throttling(const Napi::CallbackInfo &args) {
     NTSTATUS(WINAPI *)(ULONG DesiredResolution, BOOLEAN SetResolution, PULONG CurrentResolution);
 
   const auto ntdll = GetModuleHandleA("ntdll.dll");
-  if (!ntdll) {
-    return Napi::Number::From(env, 0);
+  if (ntdll) {
+    const auto nt_query_timer_resolution = (NtQueryTimerResolution_t)GetProcAddress(ntdll, "NtQueryTimerResolution");
+    const auto nt_set_timer_resolution = (NtSetTimerResolution_t)GetProcAddress(ntdll, "NtSetTimerResolution");
+
+    if (nt_query_timer_resolution && nt_set_timer_resolution) {
+      ULONG min_res, max_res, curr_res;
+      if (nt_query_timer_resolution(&min_res, &max_res, &curr_res) == 0) {
+        nt_set_timer_resolution(max_res, TRUE, &curr_res);
+      }
+    }
   }
 
-  const auto nt_query_timer_resolution = (NtQueryTimerResolution_t)GetProcAddress(ntdll, "NtQueryTimerResolution");
-  const auto nt_set_timer_resolution = (NtSetTimerResolution_t)GetProcAddress(ntdll, "NtSetTimerResolution");
-
-  if (!nt_query_timer_resolution || !nt_set_timer_resolution) {
-    return Napi::Number::From(env, 0);
-  }
-
-  ULONG min_res, max_res, curr_res;
-  if (nt_query_timer_resolution(&min_res, &max_res, &curr_res) != 0) {
-    return Napi::Number::From(env, 0);
-  }
-
-  if (nt_set_timer_resolution(max_res, TRUE, &curr_res) != 0) {
-    return Napi::Number::From(env, 0);
-  }
-
-  return Napi::Number::From(env, curr_res);
+  return Napi::Boolean::From(env, throttling_disabled);
 #else
-  return Napi::Number::From(env, 1);
+  return Napi::Boolean::From(env, true);
+#endif
+}
+
+Napi::Value disable_power_throttling_for_process_tree(const Napi::CallbackInfo &args) {
+  Napi::Env env = args.Env();
+  if (args.Length() < 1 || !args[0].IsNumber()) {
+    Napi::TypeError::New(env, "Expected a numeric PID").ThrowAsJavaScriptException();
+    return env.Null();
+  }
+
+#if defined(WIN32) || defined(_WIN32)
+  const uint32_t root_pid = args[0].As<Napi::Number>().Uint32Value();
+  if (root_pid == 0) {
+    return Napi::Number::From(env, 0);
+  }
+
+  HANDLE raw_snapshot = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
+  if (raw_snapshot == INVALID_HANDLE_VALUE) {
+    return Napi::Number::From(env, 0);
+  }
+  const UniqueHandle snapshot(raw_snapshot);
+
+  struct ProcessEntry {
+    uint32_t pid;
+    uint32_t parent_pid;
+  };
+
+  std::vector<ProcessEntry> entries;
+  PROCESSENTRY32 entry{};
+  entry.dwSize = sizeof(entry);
+  if (Process32First(snapshot.get(), &entry)) {
+    do {
+      entries.push_back({entry.th32ProcessID, entry.th32ParentProcessID});
+    } while (Process32Next(snapshot.get(), &entry));
+  }
+
+  const bool root_exists = std::any_of(entries.begin(), entries.end(), [root_pid](const ProcessEntry &process) {
+    return process.pid == root_pid;
+  });
+  if (!root_exists) {
+    return Napi::Number::From(env, 0);
+  }
+
+  HANDLE raw_root = OpenProcess(PROCESS_SET_INFORMATION | PROCESS_QUERY_LIMITED_INFORMATION, FALSE, root_pid);
+  if (!raw_root) {
+    return Napi::Number::From(env, 0);
+  }
+  const UniqueHandle root(raw_root);
+  const uint64_t root_creation_time = get_process_creation_time(root.get());
+  if (root_creation_time == 0) {
+    return Napi::Number::From(env, 0);
+  }
+
+  struct PendingProcess {
+    uint32_t pid;
+    uint64_t creation_time;
+  };
+
+  uint32_t disabled_count = 0;
+  if (set_power_throttling_opt_out(root.get())) {
+    disabled_count++;
+  }
+
+  std::vector<PendingProcess> pending{{root_pid, root_creation_time}};
+  std::vector<uint32_t> visited{root_pid};
+  while (!pending.empty()) {
+    const auto parent = pending.back();
+    pending.pop_back();
+
+    for (const auto &process : entries) {
+      if (process.parent_pid != parent.pid) {
+        continue;
+      }
+      if (std::find(visited.begin(), visited.end(), process.pid) != visited.end()) {
+        continue;
+      }
+      visited.push_back(process.pid);
+
+      HANDLE raw_child = OpenProcess(PROCESS_SET_INFORMATION | PROCESS_QUERY_LIMITED_INFORMATION, FALSE, process.pid);
+      if (!raw_child) {
+        continue;
+      }
+      const UniqueHandle child(raw_child);
+      const uint64_t child_creation_time = get_process_creation_time(child.get());
+      if (child_creation_time == 0 || child_creation_time < parent.creation_time) {
+        continue;
+      }
+
+      if (set_power_throttling_opt_out(child.get())) {
+        disabled_count++;
+      }
+      pending.push_back({process.pid, child_creation_time});
+    }
+  }
+
+  return Napi::Number::From(env, disabled_count);
+#else
+  return Napi::Number::From(env, 0);
 #endif
 }
 
@@ -608,6 +729,8 @@ Napi::Object init(Napi::Env env, Napi::Object exports) {
   exports["getProcessCwd"] = Napi::Function::New(env, get_process_cwd);
   exports["getForegroundWindowProcess"] = Napi::Function::New(env, get_foreground_window_process);
   exports["disablePowerThrottling"] = Napi::Function::New(env, disable_power_throttling);
+  exports["disablePowerThrottlingForProcessTree"] =
+    Napi::Function::New(env, disable_power_throttling_for_process_tree);
 
   return exports;
 }

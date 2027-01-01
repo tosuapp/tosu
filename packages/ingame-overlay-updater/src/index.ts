@@ -17,8 +17,70 @@ import { existsSync, readFileSync } from 'node:fs';
 import { mkdir, rm } from 'node:fs/promises';
 import path from 'node:path';
 import { Readable } from 'node:stream';
+import { Process } from 'tsprocess';
 
 const platform = platformResolver(process.platform);
+
+const OPT_OUT_RETRY_DELAYS_MS = [100, 250, 500, 1000] as const;
+const optOutTimers = new Map<number, Set<ReturnType<typeof setTimeout>>>();
+
+export function stopOptOutOverlayProcessTree(pid: number): void {
+    const timers = optOutTimers.get(pid);
+    if (!timers) {
+        return;
+    }
+
+    for (const timer of timers) {
+        clearTimeout(timer);
+    }
+    optOutTimers.delete(pid);
+}
+
+export function optOutOverlayProcessTree(pid: number): void {
+    if (process.platform !== 'win32' || !pid) {
+        return;
+    }
+
+    stopOptOutOverlayProcessTree(pid);
+
+    let warned = false;
+    const timers = new Set<ReturnType<typeof setTimeout>>();
+    optOutTimers.set(pid, timers);
+
+    const apply = () => {
+        try {
+            const disabled = Process.disablePowerThrottlingForProcessTree(pid);
+            if (disabled === 0 && !warned) {
+                warned = true;
+                wLogger.warn(
+                    `Failed to opt out overlay process tree (${pid}) of Windows power throttling`
+                );
+            }
+        } catch (error) {
+            if (!warned) {
+                warned = true;
+                wLogger.warn(
+                    'Failed to opt out overlay process tree of power throttling:',
+                    error
+                );
+            }
+        }
+    };
+
+    apply();
+
+    for (const delay of OPT_OUT_RETRY_DELAYS_MS) {
+        const timer = setTimeout(() => {
+            timers.delete(timer);
+            if (optOutTimers.get(pid) === timers && timers.size === 0) {
+                optOutTimers.delete(pid);
+            }
+            apply();
+        }, delay);
+        timer.unref();
+        timers.add(timer);
+    }
+}
 
 export async function runOverlay(): Promise<ChildProcess | Error> {
     try {
@@ -136,6 +198,15 @@ export async function runOverlay(): Promise<ChildProcess | Error> {
             // redirect overlay error backtraces to debug error log
             wLogger.error('Overlay Error:', data.trim());
         });
+
+        if (process.platform === 'win32' && child.pid) {
+            const pid = child.pid;
+            const stopOptOut = () => stopOptOutOverlayProcessTree(pid);
+
+            optOutOverlayProcessTree(pid);
+            child.once('exit', stopOptOut);
+            child.once('error', stopOptOut);
+        }
 
         return child;
     } catch (error) {

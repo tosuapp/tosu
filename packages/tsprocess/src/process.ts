@@ -64,8 +64,12 @@ export class Process {
         return ProcessUtils.isProcess64bit(pid);
     }
 
-    static disablePowerThrottling() {
+    static disablePowerThrottling(): boolean {
         return ProcessUtils.disablePowerThrottling();
+    }
+
+    static disablePowerThrottlingForProcessTree(pid: number): number {
+        return ProcessUtils.disablePowerThrottlingForProcessTree(pid);
     }
 
     static getFocusedProcess(): number {

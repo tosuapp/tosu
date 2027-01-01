@@ -26,7 +26,9 @@ if (process.platform === 'win32') {
     context.currentVersion = currentVersion;
     wLogger.info(`Starting %tosu%`);
 
-    Process.disablePowerThrottling();
+    if (!Process.disablePowerThrottling()) {
+        wLogger.warn('Failed to opt out of Windows power throttling');
+    }
 
     const instanceManager = new InstanceManager();
     const httpServer = new Server({ instanceManager });
