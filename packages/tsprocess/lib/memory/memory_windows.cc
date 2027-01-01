@@ -9,12 +9,27 @@
 #include <winnt.h>
 #include <winternl.h>
 #include <iostream>
+#include <memory>
 #include <string>
 #include <vector>
 #include "memory.h"
 
 #pragma comment(lib, "Psapi.lib")
 #pragma comment(lib, "ntdll.lib")
+
+namespace {
+
+struct HandleCloser {
+  void operator()(void *handle) const noexcept {
+    if (handle && handle != INVALID_HANDLE_VALUE) {
+      CloseHandle(handle);
+    }
+  }
+};
+
+using UniqueHandle = std::unique_ptr<void, HandleCloser>;
+
+}  // namespace
 
 bool memory::read_buffer(void *process, uintptr_t address, std::size_t size, uint8_t *buffer) {
   return ReadProcessMemory(process, reinterpret_cast<void *>(address), buffer, size, 0) == 1;
@@ -41,18 +56,21 @@ std::vector<uint32_t> memory::find_processes(const std::vector<std::string> &pro
 
   std::vector<uint32_t> processes;
 
-  HANDLE snapshot = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, NULL);
-  if (Process32First(snapshot, &processEntry)) {
+  HANDLE raw_snapshot = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
+  if (raw_snapshot == INVALID_HANDLE_VALUE) {
+    return processes;
+  }
+  const UniqueHandle snapshot(raw_snapshot);
+
+  if (Process32First(snapshot.get(), &processEntry)) {
     do {
       for (const auto &process_name : process_names) {
         if (process_name == processEntry.szExeFile) {
           processes.push_back(processEntry.th32ProcessID);
         }
       }
-    } while (Process32Next(snapshot, &processEntry));
+    } while (Process32Next(snapshot.get(), &processEntry));
   }
-
-  CloseHandle(snapshot);
 
   return processes;
 }
@@ -95,10 +113,14 @@ uint64_t memory::get_process_start_time(void *handle) {
 }
 
 bool memory::is_process_64bit(uint32_t id) {
-  HANDLE process_handle = OpenProcess(PROCESS_VM_READ | PROCESS_QUERY_INFORMATION, FALSE, id);
+  HANDLE raw_process = OpenProcess(PROCESS_VM_READ | PROCESS_QUERY_INFORMATION, FALSE, id);
+  if (!raw_process) {
+    return false;
+  }
+  const UniqueHandle process_handle(raw_process);
   BOOL is_wow64 = FALSE;
 
-  if (!IsWow64Process(process_handle, &is_wow64)) {
+  if (!IsWow64Process(process_handle.get(), &is_wow64)) {
     DWORD error = GetLastError();
     std::cerr << "Failed to determine process bitness, error: " << error << std::endl;
     return false;

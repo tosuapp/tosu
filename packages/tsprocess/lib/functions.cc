@@ -1,6 +1,10 @@
 #include <napi.h>
+#include <atomic>
+#include <exception>
+#include <format>
 #include <string>
 #include <thread>
+#include <vector>
 #include "logger.h"
 #include "memory/memory.h"
 
@@ -229,26 +233,19 @@ Napi::Value read_buffer(const Napi::CallbackInfo &args) {
   auto handle = reinterpret_cast<void *>(args[0].As<Napi::Number>().Int64Value());
   auto address = get_intptr_value(args[2], args[1]);
   auto size = args[3].As<Napi::Number>().Uint32Value();
-  auto buffer = new uint8_t[size];
-  auto data = (uint8_t *)malloc(sizeof(uint8_t) * size);
-  auto result = memory::read_buffer(handle, address, size, data);
+  std::vector<uint8_t> data(size);
+  auto result = memory::read_buffer(handle, address, size, data.data());
 
   if (!result) {
-    free(data);
-    delete[] buffer;
     Napi::TypeError::New(env, std::format("Couldn't read buffer at {:x}", address)).ThrowAsJavaScriptException();
 
     return env.Null();
   }
 
-  auto out = Napi::Buffer<uint8_t>::Copy(env, data, size);
-  free(data);
-  delete[] buffer;
-
-  return out;
+  return Napi::Buffer<uint8_t>::Copy(env, data.data(), size);
 }
 
-static bool scanning = false;
+static std::atomic<bool> scanning{false};
 
 Napi::Value scan(const Napi::CallbackInfo &args) {
   Napi::Env env = args.Env();
@@ -260,7 +257,7 @@ Napi::Value scan(const Napi::CallbackInfo &args) {
   auto handle = reinterpret_cast<void *>(args[0].As<Napi::Number>().Int64Value());
   auto signature = args[1].As<Napi::Uint8Array>();
   auto mask = args[2].As<Napi::Uint8Array>();
-  auto callback = Napi::ThreadSafeFunction::New(args.Env(), args[3].As<Napi::Function>(), "tsfn", 0, 1);
+  auto callback = args[3].As<Napi::Function>();
   auto non_zero_mask = args[4].As<Napi::Boolean>().Value();
 
   auto signature_data = signature.Data();
@@ -268,27 +265,60 @@ Napi::Value scan(const Napi::CallbackInfo &args) {
   auto mask_data = mask.Data();
   auto mask_length = mask.ByteLength();
 
-  if (!scanning) {
-    scanning = true;
+  bool expected = false;
+  if (!scanning.compare_exchange_strong(expected, true)) {
+    return env.Undefined();
+  }
 
+  Napi::ThreadSafeFunction tsfn;
+  try {
+    tsfn = Napi::ThreadSafeFunction::New(env, callback, "tsfn", 0, 1);
+  } catch (...) {
+    scanning.store(false);
+    throw;
+  }
+
+  try {
     std::thread(
-      [handle, signature_data, signature_length, mask_data, mask_length, non_zero_mask](Napi::ThreadSafeFunction tsfn) {
-        auto signature = std::vector<uint8_t>(signature_length);
-        memcpy(signature.data(), signature_data, signature_length);
+      [handle, signature_data, signature_length, mask_data, mask_length, non_zero_mask](
+        Napi::ThreadSafeFunction tsfn
+      ) {
+        try {
+          auto signature = std::vector<uint8_t>(signature_length);
+          memcpy(signature.data(), signature_data, signature_length);
 
-        auto mask = std::vector<uint8_t>(mask_length);
-        memcpy(mask.data(), mask_data, mask_length);
+          auto mask = std::vector<uint8_t>(mask_length);
+          memcpy(mask.data(), mask_data, mask_length);
 
-        const auto result = memory::find_pattern(handle, signature, mask, non_zero_mask);
-        scanning = false;
-        tsfn.BlockingCall([result, tsfn](Napi::Env env, Napi::Function jsCallback) {
-          jsCallback.Call({Napi::Number::From(env, result)});
+          const auto result = memory::find_pattern(handle, signature, mask, non_zero_mask);
+          scanning.store(false);
+
+          const auto status = tsfn.BlockingCall([result, tsfn](Napi::Env env, Napi::Function jsCallback) {
+            struct ReleaseGuard {
+              const Napi::ThreadSafeFunction &tsfn;
+              ~ReleaseGuard() {
+                tsfn.Release();
+              }
+            } release{tsfn};
+
+            jsCallback.Call({Napi::Number::From(env, result)});
+          });
+
+          if (status != napi_ok) {
+            tsfn.Release();
+          }
+        } catch (...) {
+          scanning.store(false);
           tsfn.Release();
-        });
+        }
       },
-      callback
+      tsfn
     )
       .detach();
+  } catch (...) {
+    scanning.store(false);
+    tsfn.Release();
+    throw;
   }
 
   return env.Undefined();
