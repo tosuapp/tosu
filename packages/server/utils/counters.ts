@@ -13,6 +13,7 @@ import semver from 'semver';
 
 import { getContentType } from '../utils';
 import type { ICounter, bodyPayload } from './counters.types';
+import { fetchExternalCounters } from './externalCounters';
 import {
     authorHTML,
     authorLinksHTML,
@@ -480,12 +481,7 @@ export async function buildExternalCounters(
     let totalAvailable = 0;
 
     try {
-        const request = await fetch('https://tosu.app/api.json', {
-            headers: {
-                'User-Agent': `tosu/${context.currentVersion} (https://tosu.app; i@kotrik.ru)`
-            }
-        });
-        const json = (await request.json()) as ICounter[];
+        const json = await fetchExternalCounters(query == null);
 
         const exists = getLocalCounters();
         const array = json.map((r) => {

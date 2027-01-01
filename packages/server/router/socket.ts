@@ -26,7 +26,8 @@ export default function buildSocket({
                 {
                     address: request.socket.remoteAddress,
                     origin: request.headers.origin,
-                    referer: request.headers.referer
+                    referer: request.headers.referer,
+                    secFetchSite: request.headers['sec-fetch-site']
                 }
             );
 

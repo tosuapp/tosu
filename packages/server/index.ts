@@ -107,7 +107,23 @@ export class Server {
     middlewares() {
         const instanceManager = this.instanceManager;
 
-        this.app.use((_, res, next) => {
+        this.app.use((req, res, next) => {
+            const allowed = isRequestAllowed(req);
+            if (allowed) {
+                return next();
+            }
+
+            wLogger.warn(`Blocked unauthorized request to %${req.url}%`, {
+                origin: req.headers.origin,
+                referer: req.headers.referer,
+                secFetchSite: req.headers['sec-fetch-site']
+            });
+
+            res.statusCode = 403;
+            res.end('Not Found');
+        });
+
+        this.app.use((req, res, next) => {
             res.setHeader('Access-Control-Allow-Origin', '*');
             res.setHeader(
                 'Access-Control-Allow-Headers',
@@ -118,22 +134,13 @@ export class Server {
                 'POST, GET, PUT, DELETE, OPTIONS'
             );
             res.setHeader('Access-Control-Allow-Private-Network', 'true');
-            next();
-        });
 
-        this.app.use((req, res, next) => {
-            const allowed = isRequestAllowed(req);
-            if (allowed) {
-                return next();
+            if (req.method === 'OPTIONS') {
+                res.statusCode = 204;
+                return res.end();
             }
 
-            wLogger.warn(`Blocked unauthorized request to %${req.url}%`, {
-                origin: req.headers.origin,
-                referer: req.headers.referer
-            });
-
-            res.statusCode = 403;
-            res.end('Not Found');
+            next();
         });
 
         this.app.use((req, _, next) => {

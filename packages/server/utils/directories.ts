@@ -4,7 +4,12 @@ import http from 'http';
 import type { OutgoingHttpHeaders } from 'http2';
 import path from 'path';
 
-import { type ExtendedIncomingMessage, getContentType } from '../index';
+import {
+    type ExtendedIncomingMessage,
+    decodeRouteParam,
+    getContentType,
+    resolvePathInside
+} from '../index';
 import { OVERLAYS_STATIC } from './homepage';
 
 const allowedRangeExtensions = [
@@ -40,11 +45,8 @@ export function directoryWalker({
     pathname: string;
     folderPath: string;
 }) {
-    let cleanedUrl;
-    try {
-        cleanedUrl = decodeURIComponent(pathname);
-        // eslint-disable-next-line @typescript-eslint/no-unused-vars
-    } catch (error) {
+    const cleanedUrl = decodeRouteParam(pathname);
+    if (cleanedUrl === null) {
         res.writeHead(404, {
             'Content-Type': getContentType('file.txt')
         });
@@ -53,7 +55,19 @@ export function directoryWalker({
     }
 
     const contentType = getContentType(cleanedUrl);
-    const filePath = path.join(folderPath, cleanedUrl);
+    let relativeUrl = cleanedUrl;
+    if (relativeUrl.startsWith('/')) {
+        relativeUrl = relativeUrl.slice(1);
+    }
+
+    const filePath = resolvePathInside(folderPath, relativeUrl, {
+        allowBase: true
+    });
+    if (!filePath) {
+        res.writeHead(404, { 'Content-Type': 'text/html' });
+        res.end('404 Not Found');
+        return;
+    }
 
     const isDirectory = isPathDirectory(filePath);
     const isHTML = filePath.endsWith('.html');
