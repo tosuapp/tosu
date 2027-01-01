@@ -3,6 +3,7 @@ import { JsonSafeParse, debounce, wLogger } from '@tosu/common';
 import { getLocalCounters, saveSettings } from './counters';
 import type { bodyPayload } from './counters.types';
 import { parseCounterSettings } from './parseSettings';
+import { safeCall } from './paths';
 import { normalizeSocketCommand } from './scFilters';
 import { type ModifiedWebsocket, Websocket } from './socket';
 
@@ -36,15 +37,18 @@ export function handleSocketCommands(
     const command = data.substring(0, firstIndex);
     const overlayName =
         SecondIndex === -1
-            ? decodeURIComponent(data.substring(firstIndex + 1))
-            : decodeURIComponent(data.substring(firstIndex + 1, SecondIndex));
+            ? safeCall(decodeURIComponent, data.substring(firstIndex + 1))
+            : safeCall(
+                  decodeURIComponent,
+                  data.substring(firstIndex + 1, SecondIndex)
+              );
 
     const legacyPayload = data.substring(firstIndex + 1);
     const payload = data.substring(SecondIndex + 1);
 
     let message: unknown;
 
-    const overlayFrom = decodeURI(socket.query?.l || '');
+    const overlayFrom = safeCall(decodeURI, socket.query?.l || '');
     switch (command) {
         case 'getOverlays':
         case 'getCounters': {

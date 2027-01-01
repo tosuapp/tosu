@@ -4,6 +4,7 @@ import http, { IncomingMessage, ServerResponse } from 'http';
 import type { InstanceManager } from 'tosu/instances/manager';
 
 import { sendJson } from './index';
+import { safeCall } from './paths';
 
 export interface ExtendedIncomingMessage extends IncomingMessage {
     instanceManager: InstanceManager;
@@ -93,7 +94,7 @@ export class HttpServer {
                 req.method,
                 res.statusCode,
                 res.getHeader('content-type'),
-                decodeURIComponent(req.url || '')
+                safeCall(decodeURIComponent, req.url || '')
             );
         });
 
@@ -139,7 +140,14 @@ export class HttpServer {
         const method = req.method || 'GET';
         const hostname = req.headers.host; // Hostname
 
-        const parsedURL = new URL(`http://${hostname}${req.url}`);
+        let parsedURL: URL;
+        try {
+            parsedURL = new URL(`http://${hostname}${req.url}`);
+        } catch {
+            res.statusCode = 400;
+            res.end('Bad Request');
+            return;
+        }
 
         // parse query parameters
         req.query = {};

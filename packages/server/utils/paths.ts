@@ -17,6 +17,14 @@ export function decodeRouteParam(value: string): string | null {
     }
 }
 
+export function safeCall<T>(func: (value: T) => T, value: T): T {
+    try {
+        return func(value);
+    } catch {
+        return value;
+    }
+}
+
 function isWithinDir(
     base: string,
     target: string,
