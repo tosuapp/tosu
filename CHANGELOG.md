@@ -2,6 +2,22 @@
 
 All notable changes to this project will be documented in this file. See [commit-and-tag-version](https://github.com/absolute-version/commit-and-tag-version) for commit guidelines.
 
+## [4.27.1](https://github.com/tosuapp/tosu/compare/v4.27.0...v4.27.1) (2027-01-02)
+
+### Bug Fixes
+
+* better origin/referrer handling ([0811d6b](https://github.com/tosuapp/tosu/commit/0811d6b69fe8b12cefa18c7397608c1c25b3e8ed))
+* convert native exceptions to javascript errors. ([8e98596](https://github.com/tosuapp/tosu/commit/8e98596cc5afd675b520994bb888b8e761f478f4))
+* harden Windows power throttling opt-out. ([24b77aa](https://github.com/tosuapp/tosu/commit/24b77aa811237d6bf75b3963c0efbce884a114fb))
+* **lazer:** add Rotten Fruits and catch Synesthesia to the mod list ([3668fe7](https://github.com/tosuapp/tosu/commit/3668fe774b6ed0828492d77fb232ed51c9fe4175))
+* **lazer:** detect the new results screen ([4064d9e](https://github.com/tosuapp/tosu/commit/4064d9ee8fecd18033d708a22d70b8e91cc62556))
+* make native resources exception-safe. ([3b30f32](https://github.com/tosuapp/tosu/commit/3b30f32a4d9df3b6f2f4e16c703b0e2227881ba5))
+* opt in-game overlay out of Windows power throttling. ([eecc2bb](https://github.com/tosuapp/tosu/commit/eecc2bbf37f8b3b542a7183c407f27b2fff91ab5))
+* prevent crash on malformed URI escapes. ([0b71b75](https://github.com/tosuapp/tosu/commit/0b71b7500371252125cc44dd65268ff034b7a729))
+* **server:** prevent WebSocket broadcast OOM from stalled/sleeping clients ([#742](https://github.com/tosuapp/tosu/issues/742)) ([3d93e38](https://github.com/tosuapp/tosu/commit/3d93e3863fc4ef48b9b568fa483563c60eee718f))
+* target baseline x86-64 for Linux native addon ([7ba6955](https://github.com/tosuapp/tosu/commit/7ba6955fa3f58f01b6749fde178c459345a80e3c))
+* use non-throwing procfs reads on linux. ([b73c3ed](https://github.com/tosuapp/tosu/commit/b73c3ed443ec2c63a5713a5c9e509b0e9795273d))
+
 ## [4.27.0](https://github.com/tosuapp/tosu/compare/v4.26.3...v4.27.0) (2026-12-12)
 
 ### Features
