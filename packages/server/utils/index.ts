@@ -6,7 +6,8 @@ export {
     type OpenFolderCommand,
     decodeRouteParam,
     getOpenFolderCommand,
-    resolvePathInside
+    resolvePathInside,
+    safeCall
 } from './paths';
 
 const contentTypes = {

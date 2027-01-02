@@ -4,6 +4,7 @@ import type { InstanceManager } from 'tosu/instances/manager';
 import { WebSocket, WebSocketServer } from 'ws';
 
 import { getUniqueID } from './hashing';
+import { safeCall } from './paths';
 
 const STALL_TIMEOUT_MS = 30_000;
 
@@ -147,7 +148,15 @@ export class Websocket {
 
             if (typeof this.onMessageCallback === 'function') {
                 ws.on('message', (data) => {
-                    this.onMessageCallback(data.toString(), ws, this);
+                    try {
+                        this.onMessageCallback(data.toString(), ws, this);
+                    } catch (exc) {
+                        wLogger.error(
+                            'WebSocket message handling failed:',
+                            (exc as Error).message
+                        );
+                        wLogger.debug('WebSocket message error details:', exc);
+                    }
                 });
             }
 
@@ -173,7 +182,8 @@ export class Websocket {
                     if (
                         (command === 'getSettings' ||
                             command === 'updateSettings') &&
-                        overlayName !== decodeURI(client.query.l || '')
+                        overlayName !==
+                            safeCall(decodeURI, client.query.l || '')
                     )
                         return;
 
