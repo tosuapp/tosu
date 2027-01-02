@@ -37,3 +37,7 @@ jobs:
       - name: Lint PR (eslint)
         run: |
           pnpm run lint:ci
+
+      - name: Run unit tests
+        run: |
+          pnpm run test

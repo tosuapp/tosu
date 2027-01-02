@@ -18,7 +18,8 @@
     "prettier:fix": "prettier --write \"**/*.{js,jsx,ts,tsx,css}\"",
     "prettier:ci": "prettier --check \"**/*.{js,jsx,ts,tsx,css}\"",
     "lint:ci": "eslint --ext .ts,.d.ts .",
-    "lint:fix": "eslint --fix --ext .ts,.d.ts ."
+    "lint:fix": "eslint --fix --ext .ts,.d.ts .",
+    "test": "node --test \"packages/**/*.test.ts\""
   },
   "devDependencies": {
     "@eslint/eslintrc": "^3.3.7",
